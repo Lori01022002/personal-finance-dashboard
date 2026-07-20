@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -549,7 +549,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -1087,6 +1087,112 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
   </>
 }
 
+
+function StatisticsView({ transactions, categories, categoryMap }: { transactions: Transaction[]; categories: Category[]; categoryMap: Record<string, Category> }) {
+  const [range, setRange] = useState<'3m' | '6m' | '12m' | 'all'>('6m')
+  const now = new Date()
+  const rangeMonths = range === '3m' ? 3 : range === '6m' ? 6 : range === '12m' ? 12 : 120
+  const startDate = new Date(now.getFullYear(), now.getMonth() - rangeMonths + 1, 1)
+  const filtered = range === 'all' ? transactions : transactions.filter(transaction => new Date(`${transaction.transaction_date}T12:00:00`) >= startDate)
+
+  const months = useMemo(() => {
+    const count = range === 'all' ? Math.max(1, Math.min(24, Math.ceil((now.getTime() - new Date(`${transactions[transactions.length - 1]?.transaction_date || today()}T12:00:00`).getTime()) / (1000 * 60 * 60 * 24 * 30)) + 1)) : rangeMonths
+    return Array.from({ length: count }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - count + index + 1, 1)
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      const rows = transactions.filter(transaction => transaction.transaction_date.startsWith(key))
+      const income = rows.filter(transaction => transaction.kind === 'income').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+      const expense = rows.filter(transaction => transaction.kind === 'expense').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+      return { key, label: date.toLocaleDateString('it-IT', { month: 'short' }), fullLabel: date.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }), income, expense, savings: income - expense }
+    })
+  }, [transactions, range, rangeMonths])
+
+  const totalIncome = filtered.filter(transaction => transaction.kind === 'income').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+  const totalExpense = filtered.filter(transaction => transaction.kind === 'expense').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+  const totalSavings = totalIncome - totalExpense
+  const savingsRate = totalIncome > 0 ? (totalSavings / totalIncome) * 100 : 0
+  const activeMonths = Math.max(1, months.filter(month => month.income > 0 || month.expense > 0).length)
+  const averageExpense = totalExpense / activeMonths
+
+  const categoryRows = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; icon: string; color: string; amount: number }>()
+    for (const transaction of filtered.filter(row => row.kind === 'expense')) {
+      const category = transaction.category_id ? categoryMap[transaction.category_id] : undefined
+      const id = category?.id || 'uncategorized'
+      const existing = map.get(id) || { id, name: category?.name || 'Senza categoria', icon: category?.icon || '•', color: category?.color || '#64748b', amount: 0 }
+      existing.amount += Number(transaction.amount)
+      map.set(id, existing)
+    }
+    return [...map.values()].sort((a, b) => b.amount - a.amount)
+  }, [filtered, categoryMap])
+
+  const weekdayRows = useMemo(() => {
+    const names = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato']
+    const values = names.map((name, index) => ({ name, index, amount: 0, count: 0 }))
+    for (const transaction of filtered.filter(row => row.kind === 'expense')) {
+      const day = new Date(`${transaction.transaction_date}T12:00:00`).getDay()
+      values[day].amount += Number(transaction.amount)
+      values[day].count += 1
+    }
+    return values.sort((a, b) => b.amount - a.amount)
+  }, [filtered])
+
+  const maxMonth = Math.max(1, ...months.flatMap(month => [month.income, month.expense]))
+  const maxCategory = Math.max(1, categoryRows[0]?.amount || 0)
+  const topWeekday = weekdayRows[0]
+  const bestMonth = [...months].sort((a, b) => b.savings - a.savings)[0]
+  const worstMonth = [...months].sort((a, b) => a.savings - b.savings)[0]
+
+  return <>
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="section-kicker">Analisi finanziaria</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Statistiche avanzate</h1><p className="mt-2 text-sm text-slate-500">Confronta periodi, individua le categorie principali e capisci come cambiano le tue abitudini.</p></div>
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1.5">
+        {([['3m','3 mesi'],['6m','6 mesi'],['12m','12 mesi'],['all','Tutto']] as const).map(([value, label]) => <button key={value} onClick={() => setRange(value)} className={`rounded-xl px-3 py-2 text-xs font-medium transition ${range === value ? 'bg-blue-400/15 text-blue-200' : 'text-slate-500 hover:text-slate-200'}`}>{label}</button>)}
+      </div>
+    </div>
+
+    <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <QuickStat label="Entrate" value={shortEuro.format(totalIncome)} note={`${activeMonths} mesi analizzati`} icon={<ArrowDownLeft size={18} />} tone="positive" />
+      <QuickStat label="Uscite" value={shortEuro.format(totalExpense)} note={`${filtered.filter(row => row.kind === 'expense').length} movimenti`} icon={<ArrowUpRight size={18} />} tone="negative" />
+      <QuickStat label="Risparmio" value={shortEuro.format(totalSavings)} note={`${Math.round(savingsRate)}% delle entrate`} icon={<PiggyBank size={18} />} tone={totalSavings >= 0 ? 'positive' : 'negative'} />
+      <QuickStat label="Spesa media" value={shortEuro.format(averageExpense)} note="Media mensile" icon={<Gauge size={18} />} tone="accent" />
+    </div>
+
+    <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+      <Card className="rounded-[30px] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Trend mensile</p><h2 className="mt-1 text-xl font-semibold text-white">Entrate e uscite</h2></div><BarChart3 size={20} className="text-blue-300" /></div>
+        <div className="mt-7 overflow-x-auto pb-2">
+          <div className="flex min-w-[620px] items-end gap-3" style={{ height: 260 }}>
+            {months.map(month => <div key={month.key} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2" title={`${month.fullLabel}: entrate ${euro.format(month.income)}, uscite ${euro.format(month.expense)}`}>
+              <div className="flex h-[210px] w-full items-end justify-center gap-1.5">
+                <div className="w-[34%] rounded-t-lg bg-emerald-400/75 transition-all hover:bg-emerald-300" style={{ height: `${Math.max(month.income > 0 ? 4 : 0, (month.income / maxMonth) * 100)}%` }} />
+                <div className="w-[34%] rounded-t-lg bg-rose-400/75 transition-all hover:bg-rose-300" style={{ height: `${Math.max(month.expense > 0 ? 4 : 0, (month.expense / maxMonth) * 100)}%` }} />
+              </div>
+              <p className="text-[10px] font-medium uppercase text-slate-600">{month.label}</p>
+            </div>)}
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-4 border-t border-white/[0.05] pt-4 text-xs text-slate-500"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-400/75" />Entrate</span><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-rose-400/75" />Uscite</span></div>
+      </Card>
+
+      <Card className="rounded-[30px] p-5 sm:p-6">
+        <p className="section-kicker">Dove spendi</p><h2 className="mt-1 text-xl font-semibold text-white">Categorie principali</h2>
+        <div className="mt-6 space-y-4">
+          {categoryRows.length ? categoryRows.slice(0, 6).map(row => <div key={row.id}>
+            <div className="mb-2 flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.04]">{row.icon}</span><span className="truncate text-sm font-medium text-slate-300">{row.name}</span></div><span className="text-sm font-semibold text-white">{shortEuro.format(row.amount)}</span></div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/[0.045]"><div className="h-full rounded-full bg-blue-400/70" style={{ width: `${(row.amount / maxCategory) * 100}%` }} /></div>
+          </div>) : <EmptyState title="Nessuna spesa nel periodo" description="Registra o importa dei movimenti per vedere la distribuzione per categoria." />}
+        </div>
+      </Card>
+    </div>
+
+    <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <Card className="rounded-[28px] p-5"><p className="section-kicker">Mese migliore</p><p className="mt-3 text-2xl font-semibold capitalize text-white">{bestMonth?.fullLabel || '—'}</p><p className={`mt-2 text-sm font-medium ${(bestMonth?.savings || 0) >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{bestMonth ? shortEuro.format(bestMonth.savings) : '—'} di risparmio</p></Card>
+      <Card className="rounded-[28px] p-5"><p className="section-kicker">Giorno più costoso</p><p className="mt-3 text-2xl font-semibold text-white">{topWeekday?.amount ? topWeekday.name : '—'}</p><p className="mt-2 text-sm font-medium text-rose-300">{topWeekday?.amount ? shortEuro.format(topWeekday.amount) : 'Nessuna uscita'}{topWeekday?.count ? ` · ${topWeekday.count} movimenti` : ''}</p></Card>
+      <Card className="rounded-[28px] p-5"><p className="section-kicker">Mese più debole</p><p className="mt-3 text-2xl font-semibold capitalize text-white">{worstMonth?.fullLabel || '—'}</p><p className={`mt-2 text-sm font-medium ${(worstMonth?.savings || 0) >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{worstMonth ? shortEuro.format(worstMonth.savings) : '—'} di risparmio</p></Card>
+    </div>
+  </>
+}
 
 function BudgetView({ categories, transactions, budgets, setBudgets, notify }: {
   categories: Category[]

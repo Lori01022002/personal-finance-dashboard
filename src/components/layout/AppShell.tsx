@@ -13,7 +13,7 @@ const navigation = [
   { label: 'Budget', icon: PiggyBank, enabled: true },
   { label: 'Investimenti', icon: TrendingUp, enabled: true },
   { label: 'Obiettivi', icon: Target, enabled: true },
-  { label: 'Statistiche', icon: FileBarChart, enabled: false },
+  { label: 'Statistiche', icon: FileBarChart, enabled: true },
 ]
 
 function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (value: string) => void }) {
@@ -22,7 +22,7 @@ function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (v
     <nav className="mt-7 space-y-1">
       {navigation.map(({ label, icon: Icon, enabled }) => { const isActive = active === label; return <button key={label} type="button" onClick={() => enabled && onNavigate(label)} className={`group relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm transition ${isActive ? 'bg-blue-400/10 text-blue-200' : enabled ? 'text-slate-400 hover:bg-white/[0.035] hover:text-slate-100' : 'cursor-default text-slate-700'}`}>{isActive && <span className="absolute left-0 h-5 w-0.5 rounded-full bg-blue-300" />}<Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} /><span className="font-medium">{label}</span>{!enabled && <span className="ml-auto rounded-full border border-slate-800 px-2 py-0.5 text-[9px] uppercase tracking-wide text-slate-600">Presto</span>}</button> })}
     </nav>
-    <div className="mt-auto border-t border-white/[0.055] pt-5"><button type="button" className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v1.8</div><p className="mt-2 text-xs leading-5 text-slate-500">Home narrativa, obiettivi, budget e portafoglio investimenti.</p></div></div>
+    <div className="mt-auto border-t border-white/[0.055] pt-5"><button type="button" className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v1.9</div><p className="mt-2 text-xs leading-5 text-slate-500">Home narrativa, obiettivi, budget, investimenti e statistiche avanzate.</p></div></div>
   </>
 }
 
