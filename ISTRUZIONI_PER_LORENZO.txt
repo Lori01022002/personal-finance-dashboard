@@ -1,19 +1,10 @@
-FINANCE OS v0.5.3
+FINANCE OS v0.6.0
 
 1. Estrai lo ZIP.
-2. Apri la cartella estratta.
-3. Copia TUTTI i file e le cartelle dentro la cartella locale del repository GitHub.
-4. Quando richiesto, scegli di sostituire i file esistenti.
-5. Non eliminare il tuo file .env.local se è presente solo sul Mac.
-6. Apri GitHub Desktop.
-7. Summary: Finance OS v0.5.3 - Dashboard Premium
-8. Description:
-   - Aggiunta animazione del patrimonio
-   - Reso interattivo il grafico a 30 giorni
-   - Aggiunto tooltip con data e valore
-   - Rifiniti hover, bordi e ombre della Panoramica
-9. Premi Commit to main.
-10. Premi Push origin.
-11. Attendi il deploy di Vercel.
+2. Copia tutti i file nella cartella del repository GitHub, sostituendo quelli esistenti.
+3. Apri GitHub Desktop.
+4. Summary: Finance OS v0.6 - Dashboard personalizzabile
+5. Fai Commit to main e poi Push origin.
 
-Non devi eseguire nuovo codice SQL su Supabase.
+Non serve eseguire nuovo SQL su Supabase.
+La disposizione dei widget viene salvata automaticamente per ogni utente nel browser.
