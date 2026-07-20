@@ -12,16 +12,15 @@ export function DashboardPage({ user }: { user: User }) {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [accountName, setAccountName] = useState('Conto principale')
   const [txAccount, setTxAccount] = useState('')
-  const [txType, setTxType] = useState<'income' | 'expense'>('expense')
+  const [txKind, setTxKind] = useState<'income' | 'expense'>('expense')
   const [txAmount, setTxAmount] = useState('')
-  const [txCategory, setTxCategory] = useState('Altro')
   const [txDescription, setTxDescription] = useState('')
   const [error, setError] = useState('')
 
   async function load() {
     const [a, t] = await Promise.all([
       supabase.from('accounts').select('*').order('created_at'),
-      supabase.from('transactions').select('*').order('occurred_on', { ascending: false }).limit(100),
+      supabase.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(100),
     ])
     if (a.error || t.error) setError(a.error?.message || t.error?.message || 'Errore')
     else {
@@ -44,19 +43,18 @@ export function DashboardPage({ user }: { user: User }) {
     const { error } = await supabase.from('transactions').insert({
       user_id: user.id,
       account_id: txAccount,
-      type: txType,
+      kind: txKind,
       amount,
-      category: txCategory,
       description: txDescription || null,
-      occurred_on: new Date().toISOString().slice(0, 10),
+      transaction_date: new Date().toISOString().slice(0, 10),
     })
     if (error) setError(error.message)
     else { setTxAmount(''); setTxDescription(''); setError(''); await load() }
   }
 
   const totals = useMemo(() => {
-    const income = transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-    const expense = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
+    const income = transactions.filter(t => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0)
+    const expense = transactions.filter(t => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0)
     const opening = accounts.reduce((s, a) => s + Number(a.opening_balance), 0)
     return { income, expense, balance: opening + income - expense }
   }, [accounts, transactions])
@@ -86,9 +84,9 @@ export function DashboardPage({ user }: { user: User }) {
             <h2 className="text-xl font-medium">Nuovo movimento</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <select className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" value={txAccount} onChange={e=>setTxAccount(e.target.value)}><option value="">Seleziona conto</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-              <select className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" value={txType} onChange={e=>setTxType(e.target.value as 'income'|'expense')}><option value="expense">Uscita</option><option value="income">Entrata</option></select>
+              <select className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" value={txKind} onChange={e=>setTxKind(e.target.value as 'income'|'expense')}><option value="expense">Uscita</option><option value="income">Entrata</option></select>
               <input className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Importo" value={txAmount} onChange={e=>setTxAmount(e.target.value)} />
-              <input className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Categoria" value={txCategory} onChange={e=>setTxCategory(e.target.value)} />
+              <input className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Data" type="date" value={new Date().toISOString().slice(0,10)} readOnly />
               <input className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Descrizione" value={txDescription} onChange={e=>setTxDescription(e.target.value)} />
             </div>
             <button onClick={addTransaction} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 font-medium text-slate-950">Salva movimento</button>
@@ -97,7 +95,7 @@ export function DashboardPage({ user }: { user: User }) {
 
         <Card className="mt-6">
           <h2 className="text-xl font-medium">Ultimi movimenti</h2>
-          <div className="mt-4 divide-y divide-slate-800">{transactions.length === 0 ? <p className="text-slate-400">Nessun movimento.</p> : transactions.map(t => <div key={t.id} className="flex items-center justify-between py-3"><div><p>{t.description || t.category}</p><p className="text-sm text-slate-400">{t.category} · {t.occurred_on}</p></div><p className={t.type==='income'?'text-emerald-400':'text-rose-400'}>{t.type==='income'?'+':'-'} {euro.format(Number(t.amount))}</p></div>)}</div>
+          <div className="mt-4 divide-y divide-slate-800">{transactions.length === 0 ? <p className="text-slate-400">Nessun movimento.</p> : transactions.map(t => <div key={t.id} className="flex items-center justify-between py-3"><div><p>{t.description || (t.kind === 'income' ? 'Entrata' : 'Uscita')}</p><p className="text-sm text-slate-400">{t.transaction_date}</p></div><p className={t.kind==='income'?'text-emerald-400':'text-rose-400'}>{t.kind==='income'?'+':'-'} {euro.format(Number(t.amount))}</p></div>)}</div>
         </Card>
         {error && <p className="mt-4 rounded-xl border border-rose-800 bg-rose-950/40 p-3 text-rose-300">{error}</p>}
       </div>

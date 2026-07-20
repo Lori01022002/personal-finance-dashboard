@@ -1,22 +1,21 @@
-# Personal Finance OS v1.0
+# Finance OS v0.2.0
 
-Base reale React + TypeScript + Tailwind + Supabase, pronta per GitHub e Vercel.
+Versione con schema database definitivo per i moduli base:
 
-## Configurazione
+- account Supabase Auth
+- conti finanziari
+- categorie
+- transazioni
+- Row Level Security per utente
+- campi data coerenti (`transaction_date`)
 
-1. Esegui `supabase/schema.sql` nel SQL Editor di Supabase.
-2. In Vercel aggiungi:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`
-3. Build command: `npm run build`
-4. Output directory: `dist`
+## Installazione database
 
-## Avvio locale
+Eseguire `supabase/schema.sql` nel SQL Editor del progetto Supabase.
 
-```bash
-cp .env.example .env.local
-npm install
-npm run dev
-```
+> La migration ricrea le tabelle finanziarie e cancella eventuali dati di prova, ma non elimina gli utenti Auth.
 
-Non caricare mai Secret key, service_role o password del database.
+## Variabili Vercel
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`

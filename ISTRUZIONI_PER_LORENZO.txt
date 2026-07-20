@@ -1,6 +1,18 @@
-1. Apri la cartella estratta.
-2. Seleziona TUTTI i file e le cartelle al suo interno.
-3. Trascinali nella pagina Upload files di GitHub.
-4. Verifica che compaiano anche le cartelle src, public e supabase.
-5. Premi Commit changes.
-6. Non caricare file .env, password, Secret key o service_role.
+FINANCE OS v0.2.0 — DATABASE PULITO
+
+Questa versione allinea definitivamente frontend e database.
+
+IMPORTANTE
+La migration elimina e ricrea soltanto le tabelle finanziarie accounts, categories e transactions.
+L'account utente Supabase Auth resta intatto.
+I dati di prova presenti in queste tre tabelle verranno eliminati.
+
+PASSAGGI
+1. Supabase > SQL Editor > New query.
+2. Apri il file supabase/schema.sql con TextEdit oppure trascinalo in una finestra del browser.
+3. Copia tutto, incolla nella query e premi Run.
+4. Sostituisci nel repository locale tutti i file con quelli di questa cartella.
+5. GitHub Desktop: Summary = "Finance OS v0.2 database schema"
+6. Commit to main, poi Push origin.
+7. Vercel farà il deploy automatico.
+8. Aggiorna l'app, crea un conto e registra un movimento.

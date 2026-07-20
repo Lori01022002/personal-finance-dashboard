@@ -1,20 +1,28 @@
+export type AccountType = 'bank' | 'cash' | 'debit_card' | 'credit_card' | 'savings' | 'investment'
+
 export type Account = {
   id: string
   user_id: string
   name: string
-  type: 'bank' | 'cash' | 'card' | 'investment'
+  type: AccountType
+  currency: string
   opening_balance: number
+  is_archived: boolean
   created_at: string
+  updated_at: string
 }
+
+export type TransactionKind = 'income' | 'expense'
 
 export type Transaction = {
   id: string
   user_id: string
   account_id: string
-  type: 'income' | 'expense'
+  category_id: string | null
+  kind: TransactionKind
   amount: number
-  category: string
   description: string | null
-  occurred_on: string
+  transaction_date: string
   created_at: string
+  updated_at: string
 }
