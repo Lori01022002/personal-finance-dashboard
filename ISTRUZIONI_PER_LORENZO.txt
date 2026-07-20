@@ -1,4 +1,13 @@
-Finance OS v1.5.0 – OCR per PDF scansionati e immagini
+FINANCE OS v1.6.0 — BUDGET INTELLIGENTI
 
-Sostituisci i file del repository, quindi Commit to main e Push origin.
-Commit: Finance OS v1.5.0 – OCR per estratti conto e immagini
+1. Estrai lo ZIP.
+2. Sostituisci i file del repository con quelli estratti.
+3. Commit consigliato: Finance OS v1.6.0 – Budget intelligenti
+4. Esegui Push origin e attendi il deploy Vercel.
+
+Novità:
+- nuova pagina Budget nel menu;
+- limiti mensili per categoria;
+- spesa, disponibilità e percentuale utilizzata;
+- avvisi visivi all'80% e al superamento;
+- preferenze salvate per utente sul dispositivo.

@@ -41,6 +41,7 @@ type DashboardWidgetSize = 'half' | 'full'
 type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
 type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
 type ImportRow = { id: string; date: string; description: string; amount: number; kind: TransactionKind; category_id: string; selected: boolean; duplicate?: boolean; learned?: boolean }
+type CategoryBudget = { categoryId: string; limit: number }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -87,6 +88,10 @@ export function DashboardPage({ user }: { user: User }) {
   const goalsStorageKey = `finance-os-goals-${user.id}`
   const [goals, setGoals] = useState<FinancialGoal[]>(() => {
     try { return JSON.parse(localStorage.getItem(`finance-os-goals-${user.id}`) || '[]') as FinancialGoal[] } catch { return [] }
+  })
+  const budgetsStorageKey = `finance-os-budgets-${user.id}`
+  const [budgets, setBudgets] = useState<CategoryBudget[]>(() => {
+    try { return JSON.parse(localStorage.getItem(`finance-os-budgets-${user.id}`) || '[]') as CategoryBudget[] } catch { return [] }
   })
   const [draggedWidget, setDraggedWidget] = useState<DashboardWidgetId | null>(null)
   const [widgetOrder, setWidgetOrder] = useState<DashboardWidgetId[]>(() => {
@@ -135,6 +140,7 @@ export function DashboardPage({ user }: { user: User }) {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(goalsStorageKey, JSON.stringify(goals)) }, [goals, goalsStorageKey])
+  useEffect(() => { localStorage.setItem(budgetsStorageKey, JSON.stringify(budgets)) }, [budgets, budgetsStorageKey])
 
   function toggleWidget(id: DashboardWidgetId) {
     setHiddenWidgets(current => current.includes(id) ? current.filter(widgetId => widgetId !== id) : [...current, id])
@@ -404,7 +410,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.1.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.6.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -535,7 +541,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -1032,6 +1038,72 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
       <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /><ImageIcon size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli PDF, CSV o immagine'}</p><p className="mt-1 text-xs text-slate-500">PDF digitali o scansionati, CSV, PNG e JPG</p><input type="file" accept=".pdf,.csv,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,image/*" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'ocr' ? <ScanLine size={17} className="mb-2 text-blue-300" /> : fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}{parsing && fileType === 'ocr' && <div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.04] p-4"><div className="flex items-center justify-between text-xs"><span className="text-blue-200">{ocrStatus || 'OCR in corso…'}</span><span className="text-slate-500">{ocrProgress}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-blue-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div></div>}<p className="mt-4 text-[11px] leading-5 text-slate-600">L’OCR viene eseguito nel browser: il documento non viene inviato a servizi esterni. Per risultati migliori usa immagini dritte, nitide e ben illuminate.</p></Card>
       {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima {fileType.toUpperCase()}</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2><div className="mt-2 flex flex-wrap gap-2 text-[11px]">{duplicateCount > 0 && <span className="rounded-lg bg-amber-400/[0.08] px-2.5 py-1 text-amber-200">{duplicateCount} duplicati esclusi</span>}{learnedCount > 0 && <span className="rounded-lg bg-blue-400/[0.08] px-2.5 py-1 text-blue-200">{learnedCount} categorie ricordate</span>}</div></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[820px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span></div>{rows.map(row => <div key={row.id} className={`grid grid-cols-[44px_120px_1fr_130px_180px] items-center gap-3 border-b border-white/[0.045] px-2 py-3 ${row.duplicate ? 'opacity-55' : ''}`}><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><div><input className="filter-field" value={row.description} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, description: event.target.value, duplicate: false } : item))} />{row.duplicate && <span className="mt-1 block text-[10px] font-medium text-amber-300">Già presente sul conto</span>}{row.learned && !row.duplicate && <span className="mt-1 block text-[10px] font-medium text-blue-300">Categoria ricordata</span>}</div><div className={`font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{row.kind === 'income' ? '+' : '−'}{euro.format(row.amount)}</div><select className="filter-field" value={row.category_id} onChange={event => updateCategory(row, event.target.value)}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button></div></Card>}
     </div>}
+  </>
+}
+
+
+function BudgetView({ categories, transactions, budgets, setBudgets, notify }: {
+  categories: Category[]
+  transactions: Transaction[]
+  budgets: CategoryBudget[]
+  setBudgets: React.Dispatch<React.SetStateAction<CategoryBudget[]>>
+  notify: (text: string) => void
+}) {
+  const expenseCategories = categories.filter(category => category.kind === 'expense')
+  const spentByCategory = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const transaction of transactions.filter(item => item.kind === 'expense' && item.category_id)) {
+      map.set(transaction.category_id!, (map.get(transaction.category_id!) || 0) + Number(transaction.amount))
+    }
+    return map
+  }, [transactions])
+  const configured = budgets.filter(budget => expenseCategories.some(category => category.id === budget.categoryId))
+  const totalLimit = configured.reduce((sum, budget) => sum + budget.limit, 0)
+  const totalSpent = configured.reduce((sum, budget) => sum + (spentByCategory.get(budget.categoryId) || 0), 0)
+
+  function updateBudget(categoryId: string, raw: string) {
+    const limit = Number(raw.replace(',', '.'))
+    setBudgets(current => {
+      const rest = current.filter(item => item.categoryId !== categoryId)
+      if (!Number.isFinite(limit) || limit <= 0) return rest
+      return [...rest, { categoryId, limit }]
+    })
+  }
+
+  function clearBudgets() {
+    if (!window.confirm('Eliminare tutti i budget mensili?')) return
+    setBudgets([])
+    notify('Budget azzerati')
+  }
+
+  return <>
+    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div><p className="section-kicker">Pianificazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Budget intelligenti</h1><p className="mt-2 text-sm text-slate-500">Imposta un limite mensile per categoria e controlla subito quanto ti resta.</p></div>
+      {configured.length > 0 && <button onClick={clearBudgets} className="secondary-button !w-auto px-4">Azzera budget</button>}
+    </div>
+    <div className="grid gap-5 md:grid-cols-3">
+      <QuickStat label="Budget totale" value={shortEuro.format(totalLimit)} note={`${configured.length} categorie configurate`} icon={<PiggyBank size={18} />} tone="accent" />
+      <QuickStat label="Speso" value={shortEuro.format(totalSpent)} note="Nel mese corrente" icon={<TrendingDown size={18} />} tone={totalSpent > totalLimit && totalLimit > 0 ? 'negative' : 'neutral'} />
+      <QuickStat label="Disponibile" value={shortEuro.format(Math.max(0, totalLimit - totalSpent))} note={totalLimit > 0 ? `${Math.round((totalSpent / totalLimit) * 100)}% utilizzato` : 'Imposta il primo limite'} icon={<Gauge size={18} />} tone={totalLimit > 0 && totalSpent <= totalLimit ? 'positive' : 'negative'} />
+    </div>
+    <Card className="mt-5 rounded-[30px] p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3"><div><p className="section-kicker">Categorie</p><h2 className="mt-1 text-xl font-semibold text-white">Limiti mensili</h2></div><span className="text-xs text-slate-600">Si azzerano nel calcolo a ogni nuovo mese</span></div>
+      <div className="mt-5 grid gap-3 lg:grid-cols-2">
+        {expenseCategories.map(category => {
+          const budget = budgets.find(item => item.categoryId === category.id)
+          const spent = spentByCategory.get(category.id) || 0
+          const limit = budget?.limit || 0
+          const percentage = limit > 0 ? (spent / limit) * 100 : 0
+          const status = percentage >= 100 ? 'superato' : percentage >= 80 ? 'attenzione' : 'ok'
+          return <div key={category.id} className="rounded-[22px] border border-white/[0.06] bg-white/[0.022] p-4">
+            <div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/[0.045] text-lg">{category.icon || '•'}</div><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><div><p className="font-semibold text-white">{category.name}</p><p className="mt-1 text-xs text-slate-500">Speso {euro.format(spent)}</p></div><div className="w-32"><input className="field !py-2 text-right" inputMode="decimal" placeholder="Limite €" value={budget ? String(budget.limit) : ''} onChange={event => updateBudget(category.id, event.target.value)} /></div></div>
+            {limit > 0 && <><div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.055]"><div className={`h-full rounded-full transition-all ${status === 'superato' ? 'bg-rose-400' : status === 'attenzione' ? 'bg-amber-300' : 'bg-emerald-400'}`} style={{ width: `${Math.min(100, percentage)}%` }} /></div><div className="mt-2 flex justify-between text-[11px]"><span className={status === 'superato' ? 'text-rose-300' : status === 'attenzione' ? 'text-amber-200' : 'text-emerald-300'}>{status === 'superato' ? `Superato di ${euro.format(spent - limit)}` : `${euro.format(limit - spent)} disponibili`}</span><span className="text-slate-600">{Math.round(percentage)}%</span></div></>}
+            </div></div>
+          </div>
+        })}
+      </div>
+      {!expenseCategories.length && <EmptyState title="Nessuna categoria di spesa" description="Crea o importa categorie di spesa per impostare i tuoi budget mensili." />}
+    </Card>
   </>
 }
 
