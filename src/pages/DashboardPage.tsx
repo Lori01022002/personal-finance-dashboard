@@ -193,8 +193,8 @@ export function DashboardPage({ user }: { user: User }) {
           <div className="flex items-center gap-2 rounded-2xl border border-white/[0.065] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400"><CalendarDays size={15} />{new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</div>
         </div>
 
-        <section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
-          <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+        <section className="hero-panel relative isolate overflow-hidden [clip-path:inset(0_round_30px)] rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
+          <div className="pointer-events-none absolute right-0 top-0 h-56 w-56 -translate-y-1/3 translate-x-1/3 rounded-full bg-blue-500/[0.08] blur-3xl" />
           <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Patrimonio</p>
