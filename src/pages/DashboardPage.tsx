@@ -8,7 +8,7 @@ import {
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
 import { Card } from '../components/Card'
-import { AppShell } from '../components/layout/AppShell'
+import { AppShell, type GlobalSearchResult } from '../components/layout/AppShell'
 import { FinanceLane } from '../components/FinanceLane'
 import { QuickStat } from '../components/QuickStat'
 import { TransactionItem } from '../components/TransactionItem'
@@ -468,6 +468,80 @@ export function DashboardPage({ user }: { user: User }) {
     return sorted.slice(0, 5).map(row => ({ ...row, share: (row.amount / Math.max(totals.expense, 1)) * 100, width: (row.amount / max) * 100 }))
   }, [monthTransactions, categoryMap, totals.expense])
 
+  const globalSearchResults = useMemo<GlobalSearchResult[]>(() => {
+    const query = search.trim().toLocaleLowerCase('it-IT')
+    if (!query) return []
+    const includes = (...values: Array<string | number | undefined | null>) => values.some(value => String(value ?? '').toLocaleLowerCase('it-IT').includes(query))
+
+    const movementResults: GlobalSearchResult[] = transactions
+      .filter(transaction => {
+        const category = transaction.category_id ? categoryMap[transaction.category_id] : undefined
+        const account = accountMap[transaction.account_id]
+        return includes(transaction.description, category?.name, account?.name, transaction.amount, transaction.transaction_date)
+      })
+      .slice(0, 6)
+      .map(transaction => {
+        const category = transaction.category_id ? categoryMap[transaction.category_id] : undefined
+        const account = accountMap[transaction.account_id]
+        return {
+          id: transaction.id,
+          type: 'transaction',
+          title: transaction.description || category?.name || 'Movimento',
+          subtitle: `${category?.name || 'Senza categoria'} · ${account?.name || 'Conto'} · ${dateFormatter.format(new Date(`${transaction.transaction_date}T12:00:00`))}`,
+          meta: `${transaction.kind === 'income' ? '+' : '−'}${euro.format(Number(transaction.amount))}`,
+          kind: transaction.kind,
+        }
+      })
+
+    const accountResults: GlobalSearchResult[] = accounts
+      .filter(account => includes(account.name, accountTypeLabels[account.type]))
+      .slice(0, 4)
+      .map(account => ({
+        id: account.id, type: 'account', title: account.name,
+        subtitle: accountTypeLabels[account.type],
+        meta: euro.format(accountBalances.find(item => item.id === account.id)?.computedBalance || Number(account.opening_balance)),
+      }))
+
+    const categoryResults: GlobalSearchResult[] = categories
+      .filter(category => includes(category.name, category.kind === 'income' ? 'entrata' : 'uscita'))
+      .slice(0, 4)
+      .map(category => ({
+        id: category.id, type: 'category', title: `${category.icon || '•'} ${category.name}`,
+        subtitle: category.kind === 'income' ? 'Categoria di entrata' : 'Categoria di uscita',
+        meta: `${transactions.filter(transaction => transaction.category_id === category.id).length} mov.`,
+      }))
+
+    const goalResults: GlobalSearchResult[] = goals
+      .filter(goal => includes(goal.name, goal.target, goal.saved))
+      .slice(0, 3)
+      .map(goal => ({ id: goal.id, type: 'goal', title: `${goal.emoji} ${goal.name}`, subtitle: `${euro.format(goal.saved)} risparmiati su ${euro.format(goal.target)}`, meta: `${Math.min(100, Math.round(goal.saved / Math.max(goal.target, 1) * 100))}%` }))
+
+    const investmentResults: GlobalSearchResult[] = investments
+      .filter(asset => includes(asset.name, asset.symbol, asset.type))
+      .slice(0, 3)
+      .map(asset => ({ id: asset.id, type: 'investment', title: asset.name, subtitle: `${asset.symbol || 'Senza ticker'} · ${asset.type.toUpperCase()}`, meta: euro.format(asset.quantity * asset.currentPrice) }))
+
+    return [...movementResults, ...accountResults, ...categoryResults, ...goalResults, ...investmentResults].slice(0, 15)
+  }, [search, transactions, accounts, categories, goals, investments, categoryMap, accountMap, accountBalances])
+
+  function openGlobalSearchResult(result: GlobalSearchResult) {
+    setError('')
+    if (result.type === 'transaction') {
+      const transaction = transactions.find(item => item.id === result.id)
+      setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all')
+      setSearch(transaction?.description || '')
+      setActive('Movimenti')
+      return
+    }
+    setSearch('')
+    if (result.type === 'account') { setActive('Conti'); return }
+    if (result.type === 'category') {
+      setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter(result.id); setActive('Movimenti'); return
+    }
+    if (result.type === 'goal') { setActive('Obiettivi'); return }
+    setActive('Investimenti')
+  }
+
   const filteredTransactions = useMemo(() => {
     const normalized = search.trim().toLowerCase()
     const now = new Date(); const weekStart = new Date(now); weekStart.setDate(now.getDate() - 6)
@@ -504,7 +578,7 @@ export function DashboardPage({ user }: { user: User }) {
   const visibleCategories = categories.filter(c => c.kind === draft.kind)
   const greeting = new Date().getHours() < 13 ? 'Buongiorno' : new Date().getHours() < 19 ? 'Buon pomeriggio' : 'Buonasera'
 
-  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} active={active} onNavigate={setActive}>
+  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} searchResults={globalSearchResults} onSearchResultSelect={openGlobalSearchResult} active={active} onNavigate={setActive}>
     <div className="mx-auto max-w-[1480px] animate-page-enter">
       {error && <div className="mb-5 flex items-center justify-between rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"><span>{error}</span><button onClick={() => setError('')}><X size={17} /></button></div>}
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
@@ -512,7 +586,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.1</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.3</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
