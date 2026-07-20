@@ -109,6 +109,16 @@ export function DashboardPage({ user }: { user: User }) {
     setHiddenWidgets(current => current.includes(id) ? current.filter(widgetId => widgetId !== id) : [...current, id])
   }
 
+  function removeWidget(id: DashboardWidgetId) {
+    setHiddenWidgets(current => current.includes(id) ? current : [...current, id])
+    notify('Widget rimosso dalla Home')
+  }
+
+  function restoreWidget(id: DashboardWidgetId) {
+    setHiddenWidgets(current => current.filter(widgetId => widgetId !== id))
+    notify('Widget aggiunto alla Home')
+  }
+
   function moveWidget(id: DashboardWidgetId, direction: -1 | 1) {
     setWidgetOrder(current => {
       const index = current.indexOf(id)
@@ -237,7 +247,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.6</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.6.2</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -251,7 +261,7 @@ export function DashboardPage({ user }: { user: User }) {
           {widgetOrder.map(widgetId => {
             if (hiddenWidgets.includes(widgetId)) return null
 
-            if (widgetId === 'patrimony') return <section key={widgetId} className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
+            if (widgetId === 'patrimony') return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
               <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
               <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
                 <div>
@@ -274,23 +284,23 @@ export function DashboardPage({ user }: { user: User }) {
                   <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.12em] text-slate-700"><span>30 giorni fa</span><span>Oggi</span></div>
                 </div>
               </div>
-            </section>
+            </section></WidgetFrame>
 
-            if (widgetId === 'summary') return <div key={widgetId} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            if (widgetId === 'summary') return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <QuickStat label="Entrate" value={shortEuro.format(totals.income)} note="Nel mese corrente" icon={<ArrowDownLeft size={18} />} tone="positive" />
               <QuickStat label="Uscite" value={shortEuro.format(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
               <QuickStat label="Risparmio" value={shortEuro.format(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
               <QuickStat label="Conti" value={String(accounts.length)} note="Disponibilità collegate" icon={<WalletCards size={18} />} tone="accent" />
-            </div>
+            </div></WidgetFrame>
 
-            if (widgetId === 'lanes') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+            if (widgetId === 'lanes') return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><Card className="rounded-[28px] p-5 sm:p-6">
               <div className="mb-5 flex items-center justify-between"><div><p className="section-kicker">Le corsie</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Spese per categoria</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300 transition hover:text-blue-200">Tutti i movimenti <ChevronRight size={15} /></button></div>
               <div className="space-y-3">
                 {expenseLanes.length ? expenseLanes.map(lane => <FinanceLane key={lane.name} label={lane.name} icon={lane.icon} amount={shortEuro.format(lane.amount)} share={lane.width} detail={`${lane.share.toFixed(0)}% delle uscite del mese`} onClick={() => { setCategoryFilter(lane.id); setActive('Movimenti') }} />) : <EmptyState title="Nessuna uscita questo mese" description="Registra il primo movimento per vedere come si distribuiscono le spese nelle Corsie." />}
               </div>
-            </Card>
+            </Card></WidgetFrame>
 
-            if (widgetId === 'insights') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+            if (widgetId === 'insights') return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><Card className="rounded-[28px] p-5 sm:p-6">
               <p className="section-kicker">Le tue finanze</p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">In sintesi</h2>
               <div className="mt-5 grid gap-3 lg:grid-cols-3">
@@ -298,17 +308,17 @@ export function DashboardPage({ user }: { user: User }) {
                 <Insight positive={accounts.length > 0} text={accounts.length > 0 ? `Hai ${accounts.length} ${accounts.length === 1 ? 'conto collegato' : 'conti collegati'} alla panoramica.` : 'Aggiungi un conto per iniziare a calcolare il patrimonio.'} />
                 <Insight positive={totals.savingsRate >= 20} text={totals.income > 0 ? `Il tasso di risparmio del mese è ${Math.round(totals.savingsRate)}%.` : 'Il tasso di risparmio apparirà dopo la prima entrata.'} />
               </div>
-            </Card>
+            </Card></WidgetFrame>
 
-            if (widgetId === 'accounts') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+            if (widgetId === 'accounts') return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><Card className="rounded-[28px] p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between"><div><p className="section-kicker">Conti</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Disponibilità</h2></div><Landmark size={18} className="text-slate-600" /></div>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {accountBalances.slice(0, 4).map(a => <div key={a.id} className="flex items-center justify-between rounded-2xl bg-white/[0.025] px-3.5 py-3"><div><p className="text-sm font-medium text-slate-200">{a.name}</p><p className="mt-0.5 text-[11px] text-slate-600">{accountTypeLabels[a.type]}</p></div><p className="text-sm font-semibold text-white">{shortEuro.format(a.computedBalance)}</p></div>)}
                 {!accountBalances.length && <p className="py-4 text-center text-xs text-slate-600">Nessun conto disponibile.</p>}
               </div>
-            </Card>
+            </Card></WidgetFrame>
 
-            return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+            return <WidgetFrame key={widgetId} onRemove={() => removeWidget(widgetId)}><Card className="rounded-[28px] p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between"><div><p className="section-kicker">Attività recente</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Ultimi movimenti</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300">Mostra tutti <ChevronRight size={15} /></button></div>
               <div className="divide-y divide-white/[0.045]">
                 {transactions.slice(0, 6).map(t => {
@@ -317,7 +327,7 @@ export function DashboardPage({ user }: { user: User }) {
                 })}
                 {!transactions.length && <EmptyState title="Benvenuto in Finance OS" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
               </div>
-            </Card>
+            </Card></WidgetFrame>
           })}
         </div>
 
@@ -331,28 +341,51 @@ export function DashboardPage({ user }: { user: User }) {
             <div><p className="section-kicker">Configurazione</p><h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">Personalizza la Home</h2><p className="mt-2 text-sm leading-6 text-slate-500">Scegli cosa vedere e sposta i blocchi nell'ordine che preferisci. Le impostazioni restano salvate su questo dispositivo.</p></div>
             <button className="icon-button shrink-0" onClick={() => setWidgetSettingsOpen(false)}><X size={20} /></button>
           </div>
-          <div className="mt-5 space-y-2">
-            {widgetOrder.map((id, index) => {
-              const widget = dashboardWidgetDefinitions.find(item => item.id === id)!
-              const isHidden = hiddenWidgets.includes(id)
-              return <div key={id} className={`flex items-center gap-3 rounded-2xl border p-3 transition ${isHidden ? 'border-white/[0.045] bg-white/[0.015] opacity-60' : 'border-white/[0.07] bg-white/[0.03]'}`}>
-                <button onClick={() => toggleWidget(id)} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${isHidden ? 'bg-white/[0.035] text-slate-600' : 'bg-blue-400/10 text-blue-300'}`} title={isHidden ? 'Mostra widget' : 'Nascondi widget'}>{isHidden ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-                <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-200">{widget.label}</p><p className="mt-1 text-xs leading-5 text-slate-600">{widget.description}</p></div>
-                <div className="flex shrink-0 gap-1">
-                  <button disabled={index === 0} onClick={() => moveWidget(id, -1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sopra"><ChevronUp size={18} /></button>
-                  <button disabled={index === widgetOrder.length - 1} onClick={() => moveWidget(id, 1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sotto"><ChevronDown size={18} /></button>
+          <div className="mt-5">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-slate-600">Widget nella Home</p>
+            <div className="space-y-2">
+              {widgetOrder.filter(id => !hiddenWidgets.includes(id)).map((id, index, visibleOrder) => {
+                const widget = dashboardWidgetDefinitions.find(item => item.id === id)!
+                return <div key={id} className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3 transition">
+                  <button onClick={() => removeWidget(id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-400/10 text-rose-300 transition hover:bg-rose-400/15" title="Rimuovi dalla Home"><X size={17} /></button>
+                  <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-200">{widget.label}</p><p className="mt-1 text-xs leading-5 text-slate-600">{widget.description}</p></div>
+                  <div className="flex shrink-0 gap-1">
+                    <button disabled={index === 0} onClick={() => moveWidget(id, -1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sopra"><ChevronUp size={18} /></button>
+                    <button disabled={index === visibleOrder.length - 1} onClick={() => moveWidget(id, 1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sotto"><ChevronDown size={18} /></button>
+                  </div>
                 </div>
+              })}
+              {hiddenWidgets.length === dashboardWidgetDefinitions.length && <div className="rounded-2xl border border-dashed border-white/[0.08] p-5 text-center text-sm text-slate-600">La Home è vuota. Aggiungi un widget dalla raccolta qui sotto.</div>}
+            </div>
+
+            {hiddenWidgets.length > 0 && <>
+              <p className="mb-2 mt-6 text-xs font-semibold uppercase tracking-[0.15em] text-slate-600">Widget disponibili</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {widgetOrder.filter(id => hiddenWidgets.includes(id)).map(id => {
+                  const widget = dashboardWidgetDefinitions.find(item => item.id === id)!
+                  return <button key={id} onClick={() => restoreWidget(id)} className="flex items-center gap-3 rounded-2xl border border-dashed border-blue-300/15 bg-blue-400/[0.035] p-3 text-left transition hover:border-blue-300/30 hover:bg-blue-400/[0.07]">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-400/10 text-blue-300"><Plus size={17} /></span>
+                    <span className="min-w-0"><span className="block text-sm font-medium text-slate-200">{widget.label}</span><span className="mt-1 block text-xs leading-5 text-slate-600">Aggiungi alla Home</span></span>
+                  </button>
+                })}
               </div>
-            })}
+            </>}
           </div>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <button onClick={resetDashboardPreferences} className="flex items-center justify-center gap-2 rounded-2xl border border-white/[0.07] px-4 py-3 text-sm text-slate-400 transition hover:bg-white/[0.04] hover:text-white"><RotateCcw size={16} />Ripristina ordine</button>
+            <button onClick={resetDashboardPreferences} className="flex items-center justify-center gap-2 rounded-2xl border border-white/[0.07] px-4 py-3 text-sm text-slate-400 transition hover:bg-white/[0.04] hover:text-white"><RotateCcw size={16} />Ripristina Home</button>
             <button onClick={() => setWidgetSettingsOpen(false)} className="rounded-2xl bg-blue-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-blue-300">Fine</button>
           </div>
         </Card>
       </div>}
     </div>
   </AppShell>
+}
+
+function WidgetFrame({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+  return <div className="group/widget relative">
+    <button onClick={onRemove} className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-xl border border-white/[0.07] bg-[#0b1220]/85 text-slate-500 opacity-100 shadow-lg backdrop-blur transition sm:opacity-0 hover:border-rose-300/20 hover:bg-rose-400/10 hover:text-rose-300 group-hover/widget:opacity-100 focus:opacity-100" title="Rimuovi widget dalla Home" aria-label="Rimuovi widget dalla Home"><X size={15} /></button>
+    {children}
+  </div>
 }
 
 function Insight({ positive, text }: { positive: boolean; text: string }) {
