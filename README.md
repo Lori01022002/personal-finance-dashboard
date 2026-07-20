@@ -1,21 +1,19 @@
-# Finance OS v0.2.0
+# Personal Finance OS v0.3.0
 
-Versione con schema database definitivo per i moduli base:
+Redesign completo dell'interfaccia di Finance OS.
 
-- account Supabase Auth
-- conti finanziari
-- categorie
-- transazioni
-- Row Level Security per utente
-- campi data coerenti (`transaction_date`)
+## Novità
 
-## Installazione database
+- sidebar desktop e menu mobile
+- header con ricerca, notifiche e profilo
+- dashboard responsive
+- riepilogo patrimonio, entrate, uscite e tasso di risparmio
+- grafico cash flow degli ultimi 7 giorni
+- riepilogo conti con saldo calcolato
+- form modernizzati per conti e movimenti
+- lista attività recente
+- nessuna modifica richiesta allo schema Supabase v0.2
 
-Eseguire `supabase/schema.sql` nel SQL Editor del progetto Supabase.
+## Deploy
 
-> La migration ricrea le tabelle finanziarie e cancella eventuali dati di prova, ma non elimina gli utenti Auth.
-
-## Variabili Vercel
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
+Sostituisci il contenuto del repository locale con questa cartella, quindi esegui Commit e Push tramite GitHub Desktop. Vercel distribuirà automaticamente la nuova versione.

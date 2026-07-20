@@ -1,18 +1,12 @@
-FINANCE OS v0.2.0 — DATABASE PULITO
+FINANCE OS v0.3.0 — REDESIGN
 
-Questa versione allinea definitivamente frontend e database.
-
-IMPORTANTE
-La migration elimina e ricrea soltanto le tabelle finanziarie accounts, categories e transactions.
-L'account utente Supabase Auth resta intatto.
-I dati di prova presenti in queste tre tabelle verranno eliminati.
-
-PASSAGGI
-1. Supabase > SQL Editor > New query.
-2. Apri il file supabase/schema.sql con TextEdit oppure trascinalo in una finestra del browser.
-3. Copia tutto, incolla nella query e premi Run.
-4. Sostituisci nel repository locale tutti i file con quelli di questa cartella.
-5. GitHub Desktop: Summary = "Finance OS v0.2 database schema"
-6. Commit to main, poi Push origin.
-7. Vercel farà il deploy automatico.
-8. Aggiorna l'app, crea un conto e registra un movimento.
+1. Non eseguire nuove query SQL: il database v0.2 è già compatibile.
+2. Apri GitHub Desktop.
+3. Repository > Show in Finder.
+4. Sostituisci il contenuto del repository locale con TUTTO il contenuto di questa cartella.
+5. Torna su GitHub Desktop.
+6. Summary: Finance OS v0.3 redesign
+7. Premi Commit to main.
+8. Premi Push origin.
+9. Attendi che il deploy Vercel diventi Ready.
+10. Aggiorna l'app con CMD + SHIFT + R.
