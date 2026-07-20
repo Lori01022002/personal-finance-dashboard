@@ -1,0 +1,5 @@
+FINANCE OS v2.2.0
+
+Carica il progetto su Vercel come nelle versioni precedenti.
+Non è necessaria una nuova migration Supabase: continua a usare profile_v2_1.sql già eseguita.
+La foto profilo è salvata localmente sul dispositivo e non viene ancora sincronizzata tra dispositivi.

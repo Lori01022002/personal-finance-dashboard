@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3, Camera, LockKeyhole, Copy, LifeBuoy, Shield,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -91,6 +91,8 @@ export function DashboardPage({ user }: { user: User }) {
   })
   const [profile, setProfile] = useState<UserProfile>({ first_name: String(user.user_metadata?.first_name || ''), last_name: String(user.user_metadata?.last_name || ''), birth_year: user.user_metadata?.birth_year ? String(user.user_metadata.birth_year) : '' })
   const [profileSaving, setProfileSaving] = useState(false)
+  const avatarStorageKey = `finance-os-avatar-${user.id}`
+  const [avatarUrl, setAvatarUrl] = useState(() => localStorage.getItem(`finance-os-avatar-${user.id}`) || '')
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(today())
   const [accountName, setAccountName] = useState('')
@@ -216,6 +218,7 @@ export function DashboardPage({ user }: { user: User }) {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(preferencesStorageKey, JSON.stringify(preferences)) }, [preferences, preferencesStorageKey])
+  useEffect(() => { if (avatarUrl) localStorage.setItem(avatarStorageKey, avatarUrl); else localStorage.removeItem(avatarStorageKey) }, [avatarUrl, avatarStorageKey])
   useEffect(() => { localStorage.setItem(goalsStorageKey, JSON.stringify(goals)) }, [goals, goalsStorageKey])
   useEffect(() => { localStorage.setItem(budgetsStorageKey, JSON.stringify(budgets)) }, [budgets, budgetsStorageKey])
   useEffect(() => { localStorage.setItem(investmentsStorageKey, JSON.stringify(investments)) }, [investments, investmentsStorageKey])
@@ -501,7 +504,7 @@ export function DashboardPage({ user }: { user: User }) {
   const visibleCategories = categories.filter(c => c.kind === draft.kind)
   const greeting = new Date().getHours() < 13 ? 'Buongiorno' : new Date().getHours() < 19 ? 'Buon pomeriggio' : 'Buonasera'
 
-  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} active={active} onNavigate={setActive}>
+  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} active={active} onNavigate={setActive}>
     <div className="mx-auto max-w-[1480px] animate-page-enter">
       {error && <div className="mb-5 flex items-center justify-between rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"><span>{error}</span><button onClick={() => setError('')}><X size={17} /></button></div>}
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
@@ -640,7 +643,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} createdAt={user.created_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -865,10 +868,12 @@ function SettingsView({ preferences, setPreferences, onOpenProfile }: { preferen
   </section>
 }
 
-function ProfileView({ userEmail, createdAt, profile, setProfile, saving, onSave, onChangePassword }: { userEmail: string; createdAt?: string; profile: UserProfile; setProfile: (value: UserProfile) => void; saving: boolean; onSave: () => void; onChangePassword: (currentPassword: string, newPassword: string) => Promise<boolean> }) {
+function ProfileView({ userEmail, userId, createdAt, lastSignInAt, profile, setProfile, saving, onSave, onChangePassword, avatarUrl, onAvatarChange }: { userEmail: string; userId: string; createdAt?: string; lastSignInAt?: string; profile: UserProfile; setProfile: (value: UserProfile) => void; saving: boolean; onSave: () => void; onChangePassword: (currentPassword: string, newPassword: string) => Promise<boolean>; avatarUrl: string; onAvatarChange: (value: string) => void }) {
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [copied, setCopied] = useState(false)
   const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'Il tuo profilo'
   const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || userEmail.slice(0, 2) || 'FO').toUpperCase()
 
@@ -877,24 +882,42 @@ function ProfileView({ userEmail, createdAt, profile, setProfile, saving, onSave
     if (newPassword !== confirmPassword) return window.alert('Le password non coincidono.')
     const updated = await onChangePassword(currentPassword, newPassword)
     if (updated) {
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setPasswordModalOpen(false)
     }
+  }
+
+  function handleAvatar(file?: File) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) return window.alert('Seleziona un file immagine.')
+    if (file.size > 2_000_000) return window.alert('L’immagine deve pesare meno di 2 MB.')
+    const reader = new FileReader()
+    reader.onload = () => onAvatarChange(String(reader.result || ''))
+    reader.readAsDataURL(file)
+  }
+
+  async function copyUserId() {
+    await navigator.clipboard.writeText(userId)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
   }
 
   return <div>
     <div className="mb-7">
       <p className="section-kicker">Account</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Profilo e sicurezza</h1>
-      <p className="mt-2 text-sm text-slate-500">Gestisci le informazioni personali e la password di accesso.</p>
+      <p className="mt-2 text-sm text-slate-500">Gestisci dati personali, immagine e credenziali di accesso.</p>
     </div>
 
     <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
       <Card className="rounded-[30px] p-5 sm:p-7">
-        <div className="flex items-center gap-4 border-b border-white/[0.06] pb-6">
-          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-blue-300 to-cyan-400 text-xl font-bold text-slate-950">{initials}</div>
-          <div><h2 className="text-xl font-semibold text-white">{fullName}</h2><p className="mt-1 text-sm text-slate-500">{userEmail}</p></div>
+        <div className="flex flex-col gap-5 border-b border-white/[0.06] pb-6 sm:flex-row sm:items-center">
+          <label className="group relative h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-[24px] bg-gradient-to-br from-blue-300 to-cyan-400 shadow-lg shadow-blue-500/10">
+            {avatarUrl ? <img src={avatarUrl} alt="Foto profilo" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-2xl font-bold text-slate-950">{initials}</span>}
+            <span className="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 transition group-hover:opacity-100"><Camera size={20} /></span>
+            <input type="file" accept="image/*" className="hidden" onChange={e => handleAvatar(e.target.files?.[0])} />
+          </label>
+          <div className="min-w-0 flex-1"><h2 className="truncate text-xl font-semibold text-white">{fullName}</h2><p className="mt-1 truncate text-sm text-slate-500">{userEmail}</p><p className="mt-2 text-xs text-slate-600">Clicca sull’avatar per scegliere una foto.</p></div>
+          {avatarUrl && <button type="button" onClick={() => onAvatarChange('')} className="text-xs font-medium text-rose-300 hover:text-rose-200">Rimuovi foto</button>}
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <label className="text-xs text-slate-500">Nome<input className="field mt-2" value={profile.first_name} onChange={e => setProfile({ ...profile, first_name: e.target.value })} placeholder="Nome" /></label>
@@ -907,25 +930,28 @@ function ProfileView({ userEmail, createdAt, profile, setProfile, saving, onSave
 
       <div className="space-y-5">
         <Card className="rounded-[30px] p-5 sm:p-6">
-          <p className="section-kicker">Sicurezza</p>
-          <h2 className="mt-1 text-xl font-semibold text-white">Cambia password</h2>
-          <p className="mt-2 text-xs leading-5 text-slate-500">Conferma prima la password attuale. La nuova password deve contenere almeno 8 caratteri.</p>
-          <div className="mt-5 space-y-3">
-            <input className="field" type="password" autoComplete="current-password" placeholder="Password attuale" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
-            <input className="field" type="password" autoComplete="new-password" placeholder="Nuova password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-            <input className="field" type="password" autoComplete="new-password" placeholder="Conferma nuova password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-            <button className="secondary-button w-full" disabled={saving || !currentPassword || !newPassword || !confirmPassword} onClick={() => void submitPassword()}>Aggiorna password</button>
-          </div>
+          <div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><LockKeyhole size={20} /></div><div className="flex-1"><p className="section-kicker">Sicurezza</p><h2 className="mt-1 text-xl font-semibold text-white">Password</h2><p className="mt-2 text-xs leading-5 text-slate-500">Per cambiarla dovrai confermare prima quella attuale.</p></div></div>
+          <button type="button" onClick={() => setPasswordModalOpen(true)} className="secondary-button mt-5 w-full">Cambia password</button>
         </Card>
         <Card className="rounded-[30px] p-5 sm:p-6">
           <p className="section-kicker">Informazioni account</p>
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Email verificata</span><span className="text-emerald-300">Gestita da Supabase</span></div>
+          <div className="mt-4 space-y-4 text-sm">
+            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Email verificata</span><span className="inline-flex items-center gap-1.5 text-emerald-300"><CheckCircle2 size={14} />Verificata</span></div>
             <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Iscritto dal</span><span className="text-slate-300">{createdAt ? new Date(createdAt).toLocaleDateString('it-IT') : '—'}</span></div>
+            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Ultimo accesso</span><span className="text-right text-slate-300">{lastSignInAt ? new Date(lastSignInAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span></div>
+            <div className="border-t border-white/[0.06] pt-4"><p className="text-xs text-slate-600">ID utente</p><button type="button" onClick={() => void copyUserId()} className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2 text-left text-xs text-slate-500 hover:text-slate-300"><span className="truncate font-mono">{userId}</span>{copied ? <Check size={15} className="shrink-0 text-emerald-300" /> : <Copy size={15} className="shrink-0" />}</button></div>
           </div>
         </Card>
       </div>
     </div>
+
+    {passwordModalOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" onMouseDown={e => { if (e.target === e.currentTarget) setPasswordModalOpen(false) }}>
+      <div className="w-full max-w-md rounded-[28px] border border-white/[0.09] bg-[#0d1322] p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Sicurezza</p><h2 className="mt-2 text-2xl font-semibold text-white">Cambia password</h2><p className="mt-2 text-sm leading-6 text-slate-500">Inserisci la password attuale e scegli una nuova password di almeno 8 caratteri.</p></div><button type="button" onClick={() => setPasswordModalOpen(false)} className="icon-button"><X size={17} /></button></div>
+        <div className="mt-6 space-y-3"><input className="field" type="password" autoComplete="current-password" placeholder="Password attuale" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /><input className="field" type="password" autoComplete="new-password" placeholder="Nuova password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /><input className="field" type="password" autoComplete="new-password" placeholder="Conferma nuova password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></div>
+        <div className="mt-6 flex gap-3"><button type="button" onClick={() => setPasswordModalOpen(false)} className="secondary-button flex-1">Annulla</button><button type="button" onClick={() => void submitPassword()} disabled={saving || !currentPassword || !newPassword || !confirmPassword} className="primary-button flex-1">Aggiorna</button></div>
+      </div>
+    </div>}
   </div>
 }
 

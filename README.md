@@ -39,3 +39,11 @@ Non è richiesta alcuna migrazione SQL rispetto alla v0.4.
 - Riordino dei widget con controlli su/giù
 - Preferenze salvate localmente per dispositivo
 - Filtro Senza categoria mantenuto e verificato
+
+
+## Novità v2.2.0
+- Menu account ampliato con collegamenti a profilo, impostazioni, privacy e supporto.
+- Cambio password spostato in una finestra dedicata.
+- Avatar caricabile e rimovibile, salvato sul dispositivo.
+- Informazioni account con ultimo accesso e ID utente copiabile.
+- Area profilo rifinita e più compatta.
