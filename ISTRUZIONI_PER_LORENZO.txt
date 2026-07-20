@@ -1,6 +1,0 @@
-1. Apri la cartella estratta.
-2. Seleziona TUTTI i file e le cartelle al suo interno.
-3. Trascinali nella pagina Upload files di GitHub.
-4. Verifica che compaiano anche le cartelle src, public e supabase.
-5. Premi Commit changes.
-6. Non caricare file .env, password, Secret key o service_role.
