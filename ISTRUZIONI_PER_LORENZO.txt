@@ -1,12 +1,12 @@
-FINANCE OS v0.3.0 — REDESIGN
+FINANCE OS v0.4.0
 
-1. Non eseguire nuove query SQL: il database v0.2 è già compatibile.
-2. Apri GitHub Desktop.
-3. Repository > Show in Finder.
-4. Sostituisci il contenuto del repository locale con TUTTO il contenuto di questa cartella.
-5. Torna su GitHub Desktop.
-6. Summary: Finance OS v0.3 redesign
-7. Premi Commit to main.
-8. Premi Push origin.
-9. Attendi che il deploy Vercel diventi Ready.
-10. Aggiorna l'app con CMD + SHIFT + R.
+1. Apri GitHub Desktop.
+2. Repository > Show in Finder.
+3. Sostituisci il contenuto del repository con tutti i file di questa cartella.
+4. Summary: Finance OS v0.4 money engine
+5. Commit to main.
+6. Push origin.
+7. Attendi il deploy automatico di Vercel.
+8. Aggiorna l'app con Cmd + Shift + R.
+
+Non eseguire query SQL: il database v0.2 è già compatibile.

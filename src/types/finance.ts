@@ -14,6 +14,17 @@ export type Account = {
 
 export type TransactionKind = 'income' | 'expense'
 
+export type Category = {
+  id: string
+  user_id: string
+  name: string
+  kind: TransactionKind
+  icon: string | null
+  color: string | null
+  is_system: boolean
+  created_at: string
+}
+
 export type Transaction = {
   id: string
   user_id: string

@@ -25,3 +25,10 @@ button, input, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.75); }
 ::selection { background: rgba(52, 211, 153, 0.25); }
+
+@layer components {
+  .field { @apply w-full rounded-xl border border-white/[0.08] bg-[#080d19] px-3.5 py-3 text-sm text-slate-200 outline-none transition placeholder:text-slate-700 focus:border-emerald-400/40; }
+  .filter-field { @apply w-full rounded-xl border border-white/[0.07] bg-[#080d19] px-3 py-2.5 text-xs text-slate-400 outline-none focus:border-emerald-400/30; }
+  .primary-button { @apply w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50; }
+  .icon-button { @apply grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.05] hover:text-white; }
+}
