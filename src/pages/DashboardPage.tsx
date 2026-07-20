@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -831,6 +831,65 @@ function parsePdfRows(lines: string[], categories: Category[]) {
 }
 
 
+function normalizeOcrLines(text: string) {
+  const raw = text.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const result: string[] = []
+  for (let index = 0; index < raw.length; index += 1) {
+    let line = raw[index]
+    const hasDate = /\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(line)
+    const hasAmount = /\d{1,3}(?:[.\s]\d{3})*,\d{2}/.test(line)
+    if (hasDate && !hasAmount) {
+      for (let offset = 1; offset <= 2 && index + offset < raw.length; offset += 1) {
+        line += ` ${raw[index + offset]}`
+        if (/\d{1,3}(?:[.\s]\d{3})*,\d{2}/.test(line)) { index += offset; break }
+      }
+    }
+    result.push(line)
+  }
+  return result
+}
+
+async function extractOcrLines(file: File, onProgress: (progress: number, status: string) => void) {
+  const { createWorker } = await import('tesseract.js')
+  const worker = await createWorker('ita+eng', undefined, {
+    logger: message => {
+      if (message.status === 'recognizing text') onProgress(Math.round((message.progress || 0) * 100), 'Riconoscimento del testo')
+      else if (message.status) onProgress(0, message.status)
+    },
+  })
+  try {
+    const texts: string[] = []
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    if (isPdf) {
+      const pdf = await getDocument({ data: await file.arrayBuffer() }).promise
+      const pages = Math.min(pdf.numPages, 15)
+      for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
+        onProgress(Math.round(((pageNumber - 1) / pages) * 100), `OCR pagina ${pageNumber} di ${pages}`)
+        const page = await pdf.getPage(pageNumber)
+        const viewport = page.getViewport({ scale: 2 })
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.ceil(viewport.width)
+        canvas.height = Math.ceil(viewport.height)
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) throw new Error('Il browser non riesce a preparare la pagina per l’OCR.')
+        await page.render({ canvasContext: context, viewport, canvas }).promise
+        const result = await worker.recognize(canvas)
+        texts.push(result.data.text)
+        canvas.width = 1; canvas.height = 1
+      }
+    } else {
+      onProgress(0, 'Preparazione immagine')
+      const result = await worker.recognize(file)
+      texts.push(result.data.text)
+    }
+    onProgress(100, 'Analisi completata')
+    return normalizeOcrLines(texts.join('\n'))
+  } finally {
+    await worker.terminate()
+  }
+}
+
+
 type CategoryMemory = Record<string, string>
 
 function normalizeMerchant(description: string) {
@@ -874,10 +933,12 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
   const [rows, setRows] = useState<ImportRow[]>([])
   const [accountId, setAccountId] = useState(accounts[0]?.id || '')
   const [fileName, setFileName] = useState('')
-  const [fileType, setFileType] = useState<'csv' | 'pdf' | ''>('')
+  const [fileType, setFileType] = useState<'csv' | 'pdf' | 'ocr' | ''>('')
   const [detectedBank, setDetectedBank] = useState('')
   const [parseError, setParseError] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [ocrProgress, setOcrProgress] = useState(0)
+  const [ocrStatus, setOcrStatus] = useState('')
   const memoryKey = `finance-os-category-memory-${userId}`
   const [categoryMemory, setCategoryMemory] = useState<CategoryMemory>(() => {
     try { return JSON.parse(localStorage.getItem(memoryKey) || '{}') as CategoryMemory } catch { return {} }
@@ -922,20 +983,36 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
   }
 
   async function readFile(file: File) {
-    setParseError(''); setRows([]); setFileName(file.name); setDetectedBank(''); setParsing(true)
+    setParseError(''); setRows([]); setFileName(file.name); setDetectedBank(''); setParsing(true); setOcrProgress(0); setOcrStatus('')
     try {
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-      const parsed = isPdf
-        ? await (async () => {
-            const lines = await extractPdfLines(file)
-            const allText = lines.join(' ')
-            if (!allText.trim()) throw new Error('Il PDF non contiene testo selezionabile. Per PDF scansionati servirà la modalità OCR.')
-            setDetectedBank(detectPdfBank(allText))
-            setFileType('pdf')
-            return parsePdfRows(lines, categories)
-          })()
-        : await (async () => { setFileType('csv'); return readCsv(file) })()
-      if (!parsed.length) throw new Error(isPdf ? 'Non sono riuscito a riconoscere movimenti nel PDF. Controlla l’anteprima del documento o prova il CSV della banca.' : 'Nessuna riga valida trovata nel file.')
+      const lowerName = file.name.toLowerCase()
+      const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf')
+      const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(lowerName)
+      let parsed: ImportRow[] = []
+      if (isImage) {
+        setFileType('ocr')
+        const lines = await extractOcrLines(file, (progress, status) => { setOcrProgress(progress); setOcrStatus(status) })
+        setDetectedBank(detectPdfBank(lines.join(' ')))
+        parsed = parsePdfRows(lines, categories)
+      } else if (isPdf) {
+        const lines = await extractPdfLines(file)
+        const allText = lines.join(' ')
+        if (allText.trim() && lines.length > 3) {
+          setFileType('pdf')
+          setDetectedBank(detectPdfBank(allText))
+          parsed = parsePdfRows(lines, categories)
+        }
+        if (!parsed.length) {
+          setFileType('ocr')
+          const ocrLines = await extractOcrLines(file, (progress, status) => { setOcrProgress(progress); setOcrStatus(status) })
+          setDetectedBank(detectPdfBank(ocrLines.join(' ')))
+          parsed = parsePdfRows(ocrLines, categories)
+        }
+      } else {
+        setFileType('csv')
+        parsed = await readCsv(file)
+      }
+      if (!parsed.length) throw new Error('Non sono riuscito a riconoscere movimenti nel file. Prova un’immagine più nitida oppure controlla che data e importo siano visibili.')
       setRows(applyImportIntelligence(parsed, accountId, transactions, categoryMemory))
     } catch (error) {
       setParseError(error instanceof Error ? error.message : 'Impossibile leggere il file.')
@@ -950,9 +1027,9 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
   const income = rows.filter(row => row.selected && row.kind === 'income').reduce((sum, row) => sum + row.amount, 0)
   const expense = rows.filter(row => row.selected && row.kind === 'expense').reduce((sum, row) => sum + row.amount, 0)
   return <>
-    <div className="mb-6"><p className="section-kicker">Importazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Importa estratto conto</h1><p className="mt-2 text-sm text-slate-500">Carica un PDF o CSV, controlla i movimenti riconosciuti e conferma solo quelli corretti.</p></div>
+    <div className="mb-6"><p className="section-kicker">Importazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Importa estratto conto</h1><p className="mt-2 text-sm text-slate-500">Carica PDF, CSV, screenshot o foto, controlla i movimenti riconosciuti e conferma solo quelli corretti.</p></div>
     {!accounts.length ? <Card className="rounded-[30px] p-8"><EmptyState title="Prima crea un conto" description="L'importazione ha bisogno di un conto di destinazione. Crealo dalla pagina Movimenti e poi torna qui." /></Card> : <div className="space-y-5">
-      <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli un PDF o CSV'}</p><p className="mt-1 text-xs text-slate-500">PDF bancari con testo selezionabile oppure CSV</p><input type="file" accept=".pdf,.csv,application/pdf,text/csv" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}<p className="mt-4 text-[11px] leading-5 text-slate-600">Nota: questa versione legge PDF digitali. I PDF ottenuti da scansioni o fotografie richiederanno il prossimo modulo OCR.</p></Card>
+      <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /><ImageIcon size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli PDF, CSV o immagine'}</p><p className="mt-1 text-xs text-slate-500">PDF digitali o scansionati, CSV, PNG e JPG</p><input type="file" accept=".pdf,.csv,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,image/*" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'ocr' ? <ScanLine size={17} className="mb-2 text-blue-300" /> : fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}{parsing && fileType === 'ocr' && <div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.04] p-4"><div className="flex items-center justify-between text-xs"><span className="text-blue-200">{ocrStatus || 'OCR in corso…'}</span><span className="text-slate-500">{ocrProgress}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-blue-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div></div>}<p className="mt-4 text-[11px] leading-5 text-slate-600">L’OCR viene eseguito nel browser: il documento non viene inviato a servizi esterni. Per risultati migliori usa immagini dritte, nitide e ben illuminate.</p></Card>
       {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima {fileType.toUpperCase()}</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2><div className="mt-2 flex flex-wrap gap-2 text-[11px]">{duplicateCount > 0 && <span className="rounded-lg bg-amber-400/[0.08] px-2.5 py-1 text-amber-200">{duplicateCount} duplicati esclusi</span>}{learnedCount > 0 && <span className="rounded-lg bg-blue-400/[0.08] px-2.5 py-1 text-blue-200">{learnedCount} categorie ricordate</span>}</div></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[820px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span></div>{rows.map(row => <div key={row.id} className={`grid grid-cols-[44px_120px_1fr_130px_180px] items-center gap-3 border-b border-white/[0.045] px-2 py-3 ${row.duplicate ? 'opacity-55' : ''}`}><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><div><input className="filter-field" value={row.description} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, description: event.target.value, duplicate: false } : item))} />{row.duplicate && <span className="mt-1 block text-[10px] font-medium text-amber-300">Già presente sul conto</span>}{row.learned && !row.duplicate && <span className="mt-1 block text-[10px] font-medium text-blue-300">Categoria ricordata</span>}</div><div className={`font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{row.kind === 'income' ? '+' : '−'}{euro.format(row.amount)}</div><select className="filter-field" value={row.category_id} onChange={event => updateCategory(row, event.target.value)}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button></div></Card>}
     </div>}
   </>
