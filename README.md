@@ -31,3 +31,11 @@ Non è richiesta alcuna migrazione SQL rispetto alla v0.4.
 - Cliccando sulla corsia “Senza categoria” vengono mostrati solo i movimenti con `category_id` nullo.
 - Aggiunta “Senza categoria” al filtro della pagina Movimenti.
 - Nessuna modifica a Supabase, autenticazione, conti o saldi.
+
+
+## v0.6.0
+- Home personalizzabile
+- Widget visibili/nascosti
+- Riordino dei widget con controlli su/giù
+- Preferenze salvate localmente per dispositivo
+- Filtro Senza categoria mantenuto e verificato

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Landmark, Plus,
-  Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X,
+  Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -31,6 +31,19 @@ const accountTypeLabels: Record<AccountType, string> = {
 
 type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type TxDraft = { id?: string; account_id: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string }
+type DashboardWidgetId = 'patrimony' | 'summary' | 'lanes' | 'insights' | 'accounts' | 'recent'
+
+const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
+  { id: 'patrimony', label: 'Patrimonio e andamento', description: 'Saldo complessivo e andamento degli ultimi 30 giorni.' },
+  { id: 'summary', label: 'Riepilogo mensile', description: 'Entrate, uscite, risparmio e numero di conti.' },
+  { id: 'lanes', label: 'Corsie di spesa', description: 'Distribuzione delle uscite per categoria.' },
+  { id: 'insights', label: 'In sintesi', description: 'Indicazioni immediate generate dai tuoi dati.' },
+  { id: 'accounts', label: 'Disponibilità conti', description: 'Saldo aggiornato dei conti collegati.' },
+  { id: 'recent', label: 'Ultimi movimenti', description: 'Le operazioni registrate più di recente.' },
+]
+
+const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id)
+const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v06'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today() })
 
 export function DashboardPage({ user }: { user: User }) {
@@ -51,6 +64,20 @@ export function DashboardPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false)
+  const [widgetOrder, setWidgetOrder] = useState<DashboardWidgetId[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(dashboardPreferencesKey) || '{}') as { order?: DashboardWidgetId[] }
+      const valid = (stored.order || []).filter(id => defaultDashboardOrder.includes(id))
+      return [...valid, ...defaultDashboardOrder.filter(id => !valid.includes(id))]
+    } catch { return defaultDashboardOrder }
+  })
+  const [hiddenWidgets, setHiddenWidgets] = useState<DashboardWidgetId[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(dashboardPreferencesKey) || '{}') as { hidden?: DashboardWidgetId[] }
+      return (stored.hidden || []).filter(id => defaultDashboardOrder.includes(id))
+    } catch { return [] }
+  })
 
   async function load() {
     const [a, c, t] = await Promise.all([
@@ -74,6 +101,30 @@ export function DashboardPage({ user }: { user: User }) {
   }
 
   useEffect(() => { void load() }, [])
+  useEffect(() => {
+    localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets }))
+  }, [widgetOrder, hiddenWidgets])
+
+  function toggleWidget(id: DashboardWidgetId) {
+    setHiddenWidgets(current => current.includes(id) ? current.filter(widgetId => widgetId !== id) : [...current, id])
+  }
+
+  function moveWidget(id: DashboardWidgetId, direction: -1 | 1) {
+    setWidgetOrder(current => {
+      const index = current.indexOf(id)
+      const nextIndex = index + direction
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current
+      const next = [...current]
+      ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+      return next
+    })
+  }
+
+  function resetDashboardPreferences() {
+    setWidgetOrder(defaultDashboardOrder)
+    setHiddenWidgets([])
+    notify('Home ripristinata')
+  }
   function notify(text: string) { setMessage(text); window.setTimeout(() => setMessage(''), 2400) }
 
   async function addAccount() {
@@ -186,87 +237,120 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.5</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.6</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
-            <p className="mt-2 text-sm text-slate-500">Una lettura semplice della tua situazione finanziaria.</p>
+            <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
-          <div className="flex items-center gap-2 rounded-2xl border border-white/[0.065] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400"><CalendarDays size={15} />{new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setWidgetSettingsOpen(true)} className="flex items-center gap-2 rounded-2xl border border-blue-300/15 bg-blue-400/10 px-3.5 py-2.5 text-xs font-medium text-blue-200 transition hover:bg-blue-400/15"><Settings2 size={15} />Personalizza Home</button>
+            <div className="flex items-center gap-2 rounded-2xl border border-white/[0.065] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400"><CalendarDays size={15} />{new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</div>
+          </div>
         </div>
 
-        <section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
-          <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Patrimonio</p>
-              <p className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl">{euro.format(totals.balance)}</p>
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/[0.065] bg-white/[0.035] px-3 py-1.5 text-xs text-slate-300">
-                {totals.savings >= 0 ? <TrendingUp size={14} className="text-emerald-300" /> : <TrendingDown size={14} className="text-rose-300" />}
-                {totals.savings >= 0 ? `${shortEuro.format(totals.savings)} risparmiati questo mese` : `${shortEuro.format(Math.abs(totals.savings))} oltre le entrate`}
+        <div className="space-y-5">
+          {widgetOrder.map(widgetId => {
+            if (hiddenWidgets.includes(widgetId)) return null
+
+            if (widgetId === 'patrimony') return <section key={widgetId} className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
+              <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+              <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Patrimonio</p>
+                  <p className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl">{euro.format(totals.balance)}</p>
+                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/[0.065] bg-white/[0.035] px-3 py-1.5 text-xs text-slate-300">
+                    {totals.savings >= 0 ? <TrendingUp size={14} className="text-emerald-300" /> : <TrendingDown size={14} className="text-rose-300" />}
+                    {totals.savings >= 0 ? `${shortEuro.format(totals.savings)} risparmiati questo mese` : `${shortEuro.format(Math.abs(totals.savings))} oltre le entrate`}
+                  </div>
+                  <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">Il patrimonio comprende il saldo iniziale dei conti e tutti i movimenti registrati.</p>
+                </div>
+                <div className="relative min-h-[220px] rounded-[24px] border border-white/[0.05] bg-black/10 p-4 sm:p-5">
+                  <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-medium text-slate-500">Andamento</p><p className="mt-1 text-sm font-semibold text-slate-200">Ultimi 30 giorni</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-medium text-blue-300">30G</span></div>
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[145px] w-full overflow-visible" aria-label="Andamento del patrimonio">
+                    <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#60a5fa" stopOpacity="0.30" /><stop offset="100%" stopColor="#60a5fa" stopOpacity="0" /></linearGradient></defs>
+                    {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,.055)" strokeWidth="0.5" />)}
+                    <path d={`${trendPath} L 100 100 L 0 100 Z`} fill="url(#area)" />
+                    <path d={trendPath} fill="none" stroke="#60a5fa" strokeWidth="1.9" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" className="trend-line" />
+                  </svg>
+                  <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.12em] text-slate-700"><span>30 giorni fa</span><span>Oggi</span></div>
+                </div>
               </div>
-              <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">Il patrimonio comprende il saldo iniziale dei conti e tutti i movimenti registrati.</p>
-            </div>
-            <div className="relative min-h-[220px] rounded-[24px] border border-white/[0.05] bg-black/10 p-4 sm:p-5">
-              <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-medium text-slate-500">Andamento</p><p className="mt-1 text-sm font-semibold text-slate-200">Ultimi 30 giorni</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-medium text-blue-300">30G</span></div>
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[145px] w-full overflow-visible" aria-label="Andamento del patrimonio">
-                <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#60a5fa" stopOpacity="0.30" /><stop offset="100%" stopColor="#60a5fa" stopOpacity="0" /></linearGradient></defs>
-                {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,.055)" strokeWidth="0.5" />)}
-                <path d={`${trendPath} L 100 100 L 0 100 Z`} fill="url(#area)" />
-                <path d={trendPath} fill="none" stroke="#60a5fa" strokeWidth="1.9" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" className="trend-line" />
-              </svg>
-              <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.12em] text-slate-700"><span>30 giorni fa</span><span>Oggi</span></div>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <QuickStat label="Entrate" value={shortEuro.format(totals.income)} note="Nel mese corrente" icon={<ArrowDownLeft size={18} />} tone="positive" />
-          <QuickStat label="Uscite" value={shortEuro.format(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
-          <QuickStat label="Risparmio" value={shortEuro.format(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
-          <QuickStat label="Conti" value={String(accounts.length)} note="Disponibilità collegate" icon={<WalletCards size={18} />} tone="accent" />
-        </div>
-
-        <div className="mt-5 grid gap-5 xl:grid-cols-[1.08fr_0.92fr]">
-          <Card className="rounded-[28px] p-5 sm:p-6">
-            <div className="mb-5 flex items-center justify-between"><div><p className="section-kicker">Le corsie</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Spese per categoria</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300 transition hover:text-blue-200">Tutti i movimenti <ChevronRight size={15} /></button></div>
-            <div className="space-y-3">
-              {expenseLanes.length ? expenseLanes.map(lane => <FinanceLane key={lane.name} label={lane.name} icon={lane.icon} amount={shortEuro.format(lane.amount)} share={lane.width} detail={`${lane.share.toFixed(0)}% delle uscite del mese`} onClick={() => { setCategoryFilter(lane.id); setActive('Movimenti') }} />) : <EmptyState title="Nessuna uscita questo mese" description="Registra il primo movimento per vedere come si distribuiscono le spese nelle Corsie." />}
+            if (widgetId === 'summary') return <div key={widgetId} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <QuickStat label="Entrate" value={shortEuro.format(totals.income)} note="Nel mese corrente" icon={<ArrowDownLeft size={18} />} tone="positive" />
+              <QuickStat label="Uscite" value={shortEuro.format(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
+              <QuickStat label="Risparmio" value={shortEuro.format(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
+              <QuickStat label="Conti" value={String(accounts.length)} note="Disponibilità collegate" icon={<WalletCards size={18} />} tone="accent" />
             </div>
-          </Card>
 
-          <div className="grid gap-5">
-            <Card className="rounded-[28px] p-5 sm:p-6">
+            if (widgetId === 'lanes') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+              <div className="mb-5 flex items-center justify-between"><div><p className="section-kicker">Le corsie</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Spese per categoria</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300 transition hover:text-blue-200">Tutti i movimenti <ChevronRight size={15} /></button></div>
+              <div className="space-y-3">
+                {expenseLanes.length ? expenseLanes.map(lane => <FinanceLane key={lane.name} label={lane.name} icon={lane.icon} amount={shortEuro.format(lane.amount)} share={lane.width} detail={`${lane.share.toFixed(0)}% delle uscite del mese`} onClick={() => { setCategoryFilter(lane.id); setActive('Movimenti') }} />) : <EmptyState title="Nessuna uscita questo mese" description="Registra il primo movimento per vedere come si distribuiscono le spese nelle Corsie." />}
+              </div>
+            </Card>
+
+            if (widgetId === 'insights') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
               <p className="section-kicker">Le tue finanze</p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">In sintesi</h2>
-              <div className="mt-5 space-y-3">
+              <div className="mt-5 grid gap-3 lg:grid-cols-3">
                 <Insight positive={totals.savings >= 0} text={totals.income === 0 ? 'Non risultano ancora entrate nel mese corrente.' : totals.savings >= 0 ? `Hai mantenuto ${shortEuro.format(totals.savings)} delle entrate di questo mese.` : `Le uscite superano le entrate di ${shortEuro.format(Math.abs(totals.savings))}.`} />
                 <Insight positive={accounts.length > 0} text={accounts.length > 0 ? `Hai ${accounts.length} ${accounts.length === 1 ? 'conto collegato' : 'conti collegati'} alla panoramica.` : 'Aggiungi un conto per iniziare a calcolare il patrimonio.'} />
                 <Insight positive={totals.savingsRate >= 20} text={totals.income > 0 ? `Il tasso di risparmio del mese è ${Math.round(totals.savingsRate)}%.` : 'Il tasso di risparmio apparirà dopo la prima entrata.'} />
               </div>
             </Card>
 
-            <Card className="rounded-[28px] p-5 sm:p-6">
+            if (widgetId === 'accounts') return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between"><div><p className="section-kicker">Conti</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Disponibilità</h2></div><Landmark size={18} className="text-slate-600" /></div>
-              <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {accountBalances.slice(0, 4).map(a => <div key={a.id} className="flex items-center justify-between rounded-2xl bg-white/[0.025] px-3.5 py-3"><div><p className="text-sm font-medium text-slate-200">{a.name}</p><p className="mt-0.5 text-[11px] text-slate-600">{accountTypeLabels[a.type]}</p></div><p className="text-sm font-semibold text-white">{shortEuro.format(a.computedBalance)}</p></div>)}
                 {!accountBalances.length && <p className="py-4 text-center text-xs text-slate-600">Nessun conto disponibile.</p>}
               </div>
             </Card>
-          </div>
+
+            return <Card key={widgetId} className="rounded-[28px] p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between"><div><p className="section-kicker">Attività recente</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Ultimi movimenti</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300">Mostra tutti <ChevronRight size={15} /></button></div>
+              <div className="divide-y divide-white/[0.045]">
+                {transactions.slice(0, 6).map(t => {
+                  const category = t.category_id ? categoryMap[t.category_id] : undefined
+                  return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date })} onDelete={() => void deleteTransaction(t.id)} />
+                })}
+                {!transactions.length && <EmptyState title="Benvenuto in Finance OS" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
+              </div>
+            </Card>
+          })}
         </div>
 
-        <Card className="mt-5 rounded-[28px] p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between"><div><p className="section-kicker">Attività recente</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Ultimi movimenti</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300">Mostra tutti <ChevronRight size={15} /></button></div>
-          <div className="divide-y divide-white/[0.045]">
-            {transactions.slice(0, 6).map(t => {
-              const category = t.category_id ? categoryMap[t.category_id] : undefined
-              return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date })} onDelete={() => void deleteTransaction(t.id)} />
-            })}
-            {!transactions.length && <EmptyState title="Benvenuto in Finance OS" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
-          </div>
-        </Card>
+        {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
       </> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
+      {widgetSettingsOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
+        <Card className="w-full max-w-2xl rounded-[30px] p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div><p className="section-kicker">Configurazione</p><h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">Personalizza la Home</h2><p className="mt-2 text-sm leading-6 text-slate-500">Scegli cosa vedere e sposta i blocchi nell'ordine che preferisci. Le impostazioni restano salvate su questo dispositivo.</p></div>
+            <button className="icon-button shrink-0" onClick={() => setWidgetSettingsOpen(false)}><X size={20} /></button>
+          </div>
+          <div className="mt-5 space-y-2">
+            {widgetOrder.map((id, index) => {
+              const widget = dashboardWidgetDefinitions.find(item => item.id === id)!
+              const isHidden = hiddenWidgets.includes(id)
+              return <div key={id} className={`flex items-center gap-3 rounded-2xl border p-3 transition ${isHidden ? 'border-white/[0.045] bg-white/[0.015] opacity-60' : 'border-white/[0.07] bg-white/[0.03]'}`}>
+                <button onClick={() => toggleWidget(id)} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${isHidden ? 'bg-white/[0.035] text-slate-600' : 'bg-blue-400/10 text-blue-300'}`} title={isHidden ? 'Mostra widget' : 'Nascondi widget'}>{isHidden ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-200">{widget.label}</p><p className="mt-1 text-xs leading-5 text-slate-600">{widget.description}</p></div>
+                <div className="flex shrink-0 gap-1">
+                  <button disabled={index === 0} onClick={() => moveWidget(id, -1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sopra"><ChevronUp size={18} /></button>
+                  <button disabled={index === widgetOrder.length - 1} onClick={() => moveWidget(id, 1)} className="icon-button disabled:cursor-not-allowed disabled:opacity-20" title="Sposta sotto"><ChevronDown size={18} /></button>
+                </div>
+              </div>
+            })}
+          </div>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <button onClick={resetDashboardPreferences} className="flex items-center justify-center gap-2 rounded-2xl border border-white/[0.07] px-4 py-3 text-sm text-slate-400 transition hover:bg-white/[0.04] hover:text-white"><RotateCcw size={16} />Ripristina ordine</button>
+            <button onClick={() => setWidgetSettingsOpen(false)} className="rounded-2xl bg-blue-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-blue-300">Fine</button>
+          </div>
+        </Card>
+      </div>}
     </div>
   </AppShell>
 }
