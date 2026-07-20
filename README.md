@@ -1,32 +1,26 @@
-# Dashboard finanziaria v0.5
+# Finance OS v0.5.0 — Panoramica
 
-Versione PWA locale della dashboard personale.
+Versione dedicata alla nuova esperienza della Panoramica.
 
-## Novità della v0.5
+## Novità
 
-- Nuovo design più vicino a un'app mobile, senza copiare direttamente iOS.
-- “Corsie di spesa” al posto del grafico ad anello.
-- Filtri per periodo, categoria e testo.
-- Flusso entrate/uscite degli ultimi sei mesi.
-- Insight automatici.
-- Inserimento dei movimenti tramite pannello mobile.
-- Budget mensili per categoria.
-- Importazione ed esportazione CSV.
-- Migrazione automatica dei dati salvati dalla prima versione.
-- PWA installabile e utilizzabile offline.
+- Nuovo hero con Patrimonio e andamento a 30 giorni
+- Nuovo componente proprietario “Corsie” per le spese per categoria
+- Riepilogo Entrate, Uscite, Risparmio e Conti
+- Sezione “Le tue finanze” con osservazioni automatiche
+- Timeline moderna degli ultimi movimenti
+- Pagina Movimenti separata e funzionante
+- Nuovi componenti riutilizzabili e animazioni discrete
+- Interfaccia mobile migliorata
+- Linguaggio UI in italiano
 
-## Pubblicazione su GitHub Pages
+## Installazione
 
-1. Crea un repository nuovo su GitHub.
-2. Carica nella root tutti i file e le cartelle contenuti in questo pacchetto.
-3. Apri `Settings > Pages`.
-4. In `Build and deployment`, seleziona `Deploy from a branch`.
-5. Seleziona il branch `main` e la cartella `/root`.
-6. Salva e attendi che GitHub generi il link.
+1. Copia tutti i file nella cartella locale del repository GitHub, sostituendo quelli esistenti.
+2. Mantieni il tuo file `.env.local` con:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+3. In GitHub Desktop esegui Commit e Push.
+4. Vercel pubblicherà la nuova versione automaticamente.
 
-## Uso locale
-
-Il file `index.html` si può aprire direttamente nel browser.  
-Per installazione PWA e funzionamento offline è preferibile pubblicarlo su GitHub Pages oppure avviarlo tramite un piccolo server locale.
-
-I dati sono memorizzati nel `localStorage` del browser: restano sul dispositivo e non vengono inviati a server esterni.
+Non è richiesta alcuna migrazione SQL rispetto alla v0.4.
