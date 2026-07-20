@@ -1,0 +1,12 @@
+FINANCE OS v2.1 - INSTALLAZIONE
+
+1. Sostituisci i file del repository con quelli contenuti nello ZIP.
+2. Apri Supabase > SQL Editor.
+3. Copia ed esegui tutto il file: supabase/profile_v2_1.sql
+4. In Supabase > Authentication > URL Configuration verifica:
+   - Site URL: il dominio pubblico Vercel dell'app
+   - Redirect URLs: aggiungi il dominio Vercel seguito da /*
+5. Fai commit e push su GitHub.
+
+Il recupero password usa l'email di Supabase Auth.
+I dati finanziari esistenti non vengono modificati dalla migration.

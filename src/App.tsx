@@ -7,13 +7,18 @@ import { DashboardPage } from './pages/DashboardPage'
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next)
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (loading) return <div className="grid min-h-screen place-items-center">Caricamento…</div>
+  if (loading) return <div className="grid min-h-screen place-items-center bg-[#070b16] text-slate-100">Caricamento…</div>
+  if (passwordRecovery) return <AuthPage initialMode="reset" onPasswordUpdated={() => setPasswordRecovery(false)} />
   return session ? <DashboardPage user={session.user} /> : <AuthPage />
 }

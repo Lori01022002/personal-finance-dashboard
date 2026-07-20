@@ -44,6 +44,7 @@ type ImportRow = { id: string; date: string; description: string; amount: number
 type CategoryBudget = { categoryId: string; limit: number }
 type InvestmentAsset = { id: string; name: string; symbol: string; type: 'stock' | 'etf' | 'crypto' | 'bond' | 'fund' | 'other'; quantity: number; averagePrice: number; currentPrice: number; createdAt: string }
 type InvestmentDraft = { id?: string; name: string; symbol: string; type: InvestmentAsset['type']; quantity: string; averagePrice: string; currentPrice: string }
+type UserProfile = { first_name: string; last_name: string; birth_year: string }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -75,6 +76,8 @@ export function DashboardPage({ user }: { user: User }) {
   const [accountFilter, setAccountFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [active, setActive] = useState('Panoramica')
+  const [profile, setProfile] = useState<UserProfile>({ first_name: String(user.user_metadata?.first_name || ''), last_name: String(user.user_metadata?.last_name || ''), birth_year: user.user_metadata?.birth_year ? String(user.user_metadata.birth_year) : '' })
+  const [profileSaving, setProfileSaving] = useState(false)
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(today())
   const [accountName, setAccountName] = useState('')
@@ -142,7 +145,33 @@ export function DashboardPage({ user }: { user: User }) {
     setError('')
   }
 
-  useEffect(() => { void load() }, [])
+  async function loadProfile() {
+    const { data, error: profileError } = await supabase.from('profiles').select('first_name,last_name,birth_year').eq('user_id', user.id).maybeSingle()
+    if (!profileError && data) setProfile({ first_name: data.first_name || '', last_name: data.last_name || '', birth_year: data.birth_year ? String(data.birth_year) : '' })
+  }
+
+  async function saveProfile() {
+    const year = profile.birth_year ? Number(profile.birth_year) : null
+    if (year && (year < 1900 || year > new Date().getFullYear())) return setError('Inserisci un anno di nascita valido.')
+    setProfileSaving(true)
+    const payload = { user_id: user.id, first_name: profile.first_name.trim(), last_name: profile.last_name.trim(), birth_year: year, updated_at: new Date().toISOString() }
+    const { error: profileError } = await supabase.from('profiles').upsert(payload, { onConflict: 'user_id' })
+    if (!profileError) await supabase.auth.updateUser({ data: { first_name: payload.first_name, last_name: payload.last_name, birth_year: year } })
+    setProfileSaving(false)
+    if (profileError) setError(profileError.message.includes('profiles') ? 'Prima esegui la migration profilo inclusa nello ZIP su Supabase.' : profileError.message)
+    else notify('Profilo aggiornato')
+  }
+
+  async function changePassword(newPassword: string) {
+    if (newPassword.length < 8) return setError('La nuova password deve contenere almeno 8 caratteri.')
+    setProfileSaving(true)
+    const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword })
+    setProfileSaving(false)
+    if (passwordError) setError(passwordError.message)
+    else notify('Password aggiornata')
+  }
+
+  useEffect(() => { void load(); void loadProfile() }, [])
   useEffect(() => {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
@@ -431,7 +460,7 @@ export function DashboardPage({ user }: { user: User }) {
   const visibleCategories = categories.filter(c => c.kind === draft.kind)
   const greeting = new Date().getHours() < 13 ? 'Buongiorno' : new Date().getHours() < 19 ? 'Buon pomeriggio' : 'Buonasera'
 
-  return <AppShell userEmail={user.email} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} active={active} onNavigate={setActive}>
+  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} onOpenProfile={() => setActive('Profilo')} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} active={active} onNavigate={setActive}>
     <div className="mx-auto max-w-[1480px] animate-page-enter">
       {error && <div className="mb-5 flex items-center justify-between rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"><span>{error}</span><button onClick={() => setError('')}><X size={17} /></button></div>}
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
@@ -439,8 +468,8 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.7.1</p>
-            <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.1</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -570,7 +599,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} createdAt={user.created_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={password => void changePassword(password)} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -755,6 +784,65 @@ function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }:
         })}
       </div> : <div className="rounded-[26px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] px-5 py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={25} /></div><h2 className="mt-4 text-lg font-semibold text-white">Nessun obiettivo ancora</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Crea il tuo primo traguardo. Finance OS userà il tuo risparmio medio per stimare quando potrai raggiungerlo.</p><button onClick={onCreate} className="primary-button !w-auto mx-auto mt-6 inline-flex items-center justify-center gap-2"><Plus size={16} />Crea il primo obiettivo</button></div>}
     </Card>
+  </div>
+}
+
+
+function ProfileView({ userEmail, createdAt, profile, setProfile, saving, onSave, onChangePassword }: { userEmail: string; createdAt?: string; profile: UserProfile; setProfile: (value: UserProfile) => void; saving: boolean; onSave: () => void; onChangePassword: (password: string) => void }) {
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'Il tuo profilo'
+  const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || userEmail.slice(0, 2) || 'FO').toUpperCase()
+
+  function submitPassword() {
+    if (newPassword !== confirmPassword) return window.alert('Le password non coincidono.')
+    onChangePassword(newPassword)
+    setNewPassword('')
+    setConfirmPassword('')
+  }
+
+  return <div>
+    <div className="mb-7">
+      <p className="section-kicker">Account</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Profilo e sicurezza</h1>
+      <p className="mt-2 text-sm text-slate-500">Gestisci le informazioni personali e la password di accesso.</p>
+    </div>
+
+    <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+      <Card className="rounded-[30px] p-5 sm:p-7">
+        <div className="flex items-center gap-4 border-b border-white/[0.06] pb-6">
+          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-blue-300 to-cyan-400 text-xl font-bold text-slate-950">{initials}</div>
+          <div><h2 className="text-xl font-semibold text-white">{fullName}</h2><p className="mt-1 text-sm text-slate-500">{userEmail}</p></div>
+        </div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <label className="text-xs text-slate-500">Nome<input className="field mt-2" value={profile.first_name} onChange={e => setProfile({ ...profile, first_name: e.target.value })} placeholder="Nome" /></label>
+          <label className="text-xs text-slate-500">Cognome<input className="field mt-2" value={profile.last_name} onChange={e => setProfile({ ...profile, last_name: e.target.value })} placeholder="Cognome" /></label>
+          <label className="text-xs text-slate-500">Anno di nascita<input className="field mt-2" type="number" min="1900" max={new Date().getFullYear()} value={profile.birth_year} onChange={e => setProfile({ ...profile, birth_year: e.target.value })} placeholder="2000" /></label>
+          <label className="text-xs text-slate-500">Email<input className="field mt-2 opacity-70" value={userEmail} disabled /></label>
+        </div>
+        <div className="mt-6 flex justify-end"><button className="primary-button" disabled={saving} onClick={onSave}>{saving ? 'Salvataggio…' : 'Salva profilo'}</button></div>
+      </Card>
+
+      <div className="space-y-5">
+        <Card className="rounded-[30px] p-5 sm:p-6">
+          <p className="section-kicker">Sicurezza</p>
+          <h2 className="mt-1 text-xl font-semibold text-white">Cambia password</h2>
+          <p className="mt-2 text-xs leading-5 text-slate-500">Usa almeno 8 caratteri. Il cambio viene gestito direttamente da Supabase Auth.</p>
+          <div className="mt-5 space-y-3">
+            <input className="field" type="password" placeholder="Nuova password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+            <input className="field" type="password" placeholder="Conferma nuova password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+            <button className="secondary-button w-full" disabled={saving || !newPassword} onClick={submitPassword}>Aggiorna password</button>
+          </div>
+        </Card>
+        <Card className="rounded-[30px] p-5 sm:p-6">
+          <p className="section-kicker">Informazioni account</p>
+          <div className="mt-4 space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Email verificata</span><span className="text-emerald-300">Gestita da Supabase</span></div>
+            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Iscritto dal</span><span className="text-slate-300">{createdAt ? new Date(createdAt).toLocaleDateString('it-IT') : '—'}</span></div>
+          </div>
+        </Card>
+      </div>
+    </div>
   </div>
 }
 
