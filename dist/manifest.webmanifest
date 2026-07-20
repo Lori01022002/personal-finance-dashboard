@@ -1,0 +1,9 @@
+{
+  "name": "Personal Finance OS",
+  "short_name": "Finance OS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "icons": []
+}
