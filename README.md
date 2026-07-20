@@ -1,4 +1,4 @@
-# Finance OS v2.4.0
+# Finance OS v2.4.1
 
 Tema chiaro, scuro e automatico di sistema.
 
