@@ -42,6 +42,8 @@ type FinancialGoal = { id: string; name: string; emoji: string; target: number; 
 type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
 type ImportRow = { id: string; date: string; description: string; amount: number; kind: TransactionKind; category_id: string; selected: boolean; duplicate?: boolean; learned?: boolean }
 type CategoryBudget = { categoryId: string; limit: number }
+type InvestmentAsset = { id: string; name: string; symbol: string; type: 'stock' | 'etf' | 'crypto' | 'bond' | 'fund' | 'other'; quantity: number; averagePrice: number; currentPrice: number; createdAt: string }
+type InvestmentDraft = { id?: string; name: string; symbol: string; type: InvestmentAsset['type']; quantity: string; averagePrice: string; currentPrice: string }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -61,6 +63,7 @@ const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { fee
 const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today() })
 const emptyGoalDraft = (): GoalDraft => ({ name: '', emoji: '🎯', target: '', saved: '' })
+const emptyInvestmentDraft = (): InvestmentDraft => ({ name: '', symbol: '', type: 'etf', quantity: '', averagePrice: '', currentPrice: '' })
 
 export function DashboardPage({ user }: { user: User }) {
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -92,6 +95,10 @@ export function DashboardPage({ user }: { user: User }) {
   const budgetsStorageKey = `finance-os-budgets-${user.id}`
   const [budgets, setBudgets] = useState<CategoryBudget[]>(() => {
     try { return JSON.parse(localStorage.getItem(`finance-os-budgets-${user.id}`) || '[]') as CategoryBudget[] } catch { return [] }
+  })
+  const investmentsStorageKey = `finance-os-investments-${user.id}`
+  const [investments, setInvestments] = useState<InvestmentAsset[]>(() => {
+    try { return JSON.parse(localStorage.getItem(`finance-os-investments-${user.id}`) || '[]') as InvestmentAsset[] } catch { return [] }
   })
   const [draggedWidget, setDraggedWidget] = useState<DashboardWidgetId | null>(null)
   const [widgetOrder, setWidgetOrder] = useState<DashboardWidgetId[]>(() => {
@@ -141,6 +148,7 @@ export function DashboardPage({ user }: { user: User }) {
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(goalsStorageKey, JSON.stringify(goals)) }, [goals, goalsStorageKey])
   useEffect(() => { localStorage.setItem(budgetsStorageKey, JSON.stringify(budgets)) }, [budgets, budgetsStorageKey])
+  useEffect(() => { localStorage.setItem(investmentsStorageKey, JSON.stringify(investments)) }, [investments, investmentsStorageKey])
 
   function toggleWidget(id: DashboardWidgetId) {
     setHiddenWidgets(current => current.includes(id) ? current.filter(widgetId => widgetId !== id) : [...current, id])
@@ -410,7 +418,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.6.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.7.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -541,7 +549,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -1104,6 +1112,61 @@ function BudgetView({ categories, transactions, budgets, setBudgets, notify }: {
       </div>
       {!expenseCategories.length && <EmptyState title="Nessuna categoria di spesa" description="Crea o importa categorie di spesa per impostare i tuoi budget mensili." />}
     </Card>
+  </>
+}
+
+
+function InvestmentsView({ assets, setAssets, notify }: { assets: InvestmentAsset[]; setAssets: React.Dispatch<React.SetStateAction<InvestmentAsset[]>>; notify: (text: string) => void }) {
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [draft, setDraft] = useState<InvestmentDraft>(emptyInvestmentDraft())
+  const invested = assets.reduce((sum, asset) => sum + asset.quantity * asset.averagePrice, 0)
+  const currentValue = assets.reduce((sum, asset) => sum + asset.quantity * asset.currentPrice, 0)
+  const gain = currentValue - invested
+  const gainPercent = invested > 0 ? (gain / invested) * 100 : 0
+  const typeLabels: Record<InvestmentAsset['type'], string> = { stock: 'Azioni', etf: 'ETF', crypto: 'Crypto', bond: 'Obbligazioni', fund: 'Fondi', other: 'Altro' }
+  const allocations = assets.map(asset => ({ ...asset, value: asset.quantity * asset.currentPrice })).sort((a, b) => b.value - a.value)
+
+  function saveAsset() {
+    const quantity = Number(draft.quantity.replace(',', '.'))
+    const averagePrice = Number(draft.averagePrice.replace(',', '.'))
+    const currentPrice = Number(draft.currentPrice.replace(',', '.'))
+    if (!draft.name.trim() || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(averagePrice) || averagePrice < 0 || !Number.isFinite(currentPrice) || currentPrice < 0) return
+    const asset: InvestmentAsset = { id: draft.id || crypto.randomUUID(), name: draft.name.trim(), symbol: draft.symbol.trim().toUpperCase(), type: draft.type, quantity, averagePrice, currentPrice, createdAt: new Date().toISOString() }
+    setAssets(current => draft.id ? current.map(item => item.id === draft.id ? { ...asset, createdAt: item.createdAt } : item) : [asset, ...current])
+    setDraft(emptyInvestmentDraft()); setEditorOpen(false); notify(draft.id ? 'Investimento aggiornato' : 'Investimento aggiunto')
+  }
+  function editAsset(asset: InvestmentAsset) { setDraft({ id: asset.id, name: asset.name, symbol: asset.symbol, type: asset.type, quantity: String(asset.quantity), averagePrice: String(asset.averagePrice), currentPrice: String(asset.currentPrice) }); setEditorOpen(true) }
+  function deleteAsset(id: string) { if (!window.confirm('Eliminare questo investimento?')) return; setAssets(current => current.filter(asset => asset.id !== id)); notify('Investimento eliminato') }
+
+  return <>
+    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div><p className="section-kicker">Portafoglio</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Investimenti</h1><p className="mt-2 text-sm text-slate-500">Monitora valore, rendimento e composizione del tuo portafoglio.</p></div>
+      <button onClick={() => { setDraft(emptyInvestmentDraft()); setEditorOpen(true) }} className="primary-button !w-auto px-4"><span className="flex items-center gap-2"><Plus size={16} />Aggiungi investimento</span></button>
+    </div>
+    <div className="grid gap-5 md:grid-cols-3">
+      <QuickStat label="Valore portafoglio" value={euro.format(currentValue)} note={`${assets.length} asset`} icon={<TrendingUp size={18} />} tone="accent" />
+      <QuickStat label="Capitale investito" value={euro.format(invested)} note="Prezzo medio di carico" icon={<WalletCards size={18} />} tone="neutral" />
+      <QuickStat label="Rendimento" value={`${gain >= 0 ? '+' : '−'}${euro.format(Math.abs(gain))}`} note={`${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}% complessivo`} icon={gain >= 0 ? <TrendingUp size={18} /> : <TrendingDown size={18} />} tone={gain >= 0 ? 'positive' : 'negative'} />
+    </div>
+    <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_390px]">
+      <Card className="rounded-[30px] p-5 sm:p-6">
+        <div><p className="section-kicker">Posizioni</p><h2 className="mt-1 text-xl font-semibold text-white">Il tuo portafoglio</h2></div>
+        <div className="mt-5 divide-y divide-white/[0.05]">
+          {assets.map(asset => { const value = asset.quantity * asset.currentPrice; const cost = asset.quantity * asset.averagePrice; const assetGain = value - cost; const percent = cost > 0 ? assetGain / cost * 100 : 0; return <div key={asset.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-sm font-bold text-blue-200">{asset.symbol.slice(0, 4) || asset.name.slice(0, 2).toUpperCase()}</div>
+            <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold text-white">{asset.name}</p><span className="rounded-full border border-white/[0.07] px-2 py-0.5 text-[9px] uppercase tracking-wide text-slate-500">{typeLabels[asset.type]}</span></div><p className="mt-1 text-xs text-slate-600">{asset.quantity.toLocaleString('it-IT', { maximumFractionDigits: 6 })} quote · PMC {euro.format(asset.averagePrice)}</p></div>
+            <div className="sm:text-right"><p className="font-semibold text-white">{euro.format(value)}</p><p className={`mt-1 text-xs font-medium ${assetGain >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{assetGain >= 0 ? '+' : '−'}{euro.format(Math.abs(assetGain))} · {percent >= 0 ? '+' : ''}{percent.toFixed(1)}%</p></div>
+            <div className="flex gap-1"><button onClick={() => editAsset(asset)} className="icon-button" title="Modifica"><Pencil size={16} /></button><button onClick={() => deleteAsset(asset.id)} className="icon-button text-rose-300" title="Elimina"><Trash2 size={16} /></button></div>
+          </div> })}
+          {!assets.length && <EmptyState title="Nessun investimento" description="Aggiungi il primo asset per iniziare a monitorare il portafoglio." />}
+        </div>
+      </Card>
+      <Card className="h-fit rounded-[30px] p-5 sm:p-6">
+        <p className="section-kicker">Allocazione</p><h2 className="mt-1 text-xl font-semibold text-white">Composizione</h2>
+        <div className="mt-5 space-y-4">{allocations.map(asset => { const pct = currentValue > 0 ? asset.value / currentValue * 100 : 0; return <div key={asset.id}><div className="flex items-center justify-between text-xs"><span className="truncate text-slate-300">{asset.symbol || asset.name}</span><span className="text-slate-500">{pct.toFixed(1)}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.055]"><div className="h-full rounded-full bg-blue-400" style={{ width: `${Math.max(2, pct)}%` }} /></div></div> })}{!assets.length && <p className="py-8 text-center text-xs text-slate-600">L’allocazione apparirà dopo il primo inserimento.</p>}</div>
+      </Card>
+    </div>
+    {editorOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-xl rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between"><div><p className="section-kicker">Portafoglio</p><h2 className="mt-1 text-2xl font-semibold text-white">{draft.id ? 'Modifica investimento' : 'Nuovo investimento'}</h2></div><button className="icon-button" onClick={() => setEditorOpen(false)}><X size={20} /></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2"><input className="field" placeholder="Nome asset" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /><input className="field" placeholder="Ticker, es. VWCE" value={draft.symbol} onChange={e => setDraft({ ...draft, symbol: e.target.value })} /><select className="field" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value as InvestmentAsset['type'] })}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input className="field" inputMode="decimal" placeholder="Quantità" value={draft.quantity} onChange={e => setDraft({ ...draft, quantity: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Prezzo medio di carico" value={draft.averagePrice} onChange={e => setDraft({ ...draft, averagePrice: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Prezzo attuale" value={draft.currentPrice} onChange={e => setDraft({ ...draft, currentPrice: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">Il prezzo attuale è manuale in questa versione. Il collegamento a quotazioni automatiche verrà aggiunto in una versione successiva.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setEditorOpen(false)} className="secondary-button">Annulla</button><button onClick={saveAsset} className="primary-button !w-auto px-5">Salva</button></div></Card></div>}
   </>
 }
 
