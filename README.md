@@ -1,4 +1,4 @@
-# Finance OS v0.5.0 — Panoramica
+# Finance OS v0.5.1 — Correzione “Senza categoria”
 
 Versione dedicata alla nuova esperienza della Panoramica.
 
@@ -24,3 +24,10 @@ Versione dedicata alla nuova esperienza della Panoramica.
 4. Vercel pubblicherà la nuova versione automaticamente.
 
 Non è richiesta alcuna migrazione SQL rispetto alla v0.4.
+
+
+## Correzione v0.5.1
+
+- Cliccando sulla corsia “Senza categoria” vengono mostrati solo i movimenti con `category_id` nullo.
+- Aggiunta “Senza categoria” al filtro della pagina Movimenti.
+- Nessuna modifica a Supabase, autenticazione, conti o saldi.

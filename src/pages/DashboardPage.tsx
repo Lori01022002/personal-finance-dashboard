@@ -129,11 +129,11 @@ export function DashboardPage({ user }: { user: User }) {
   })), [accounts, transactions])
 
   const expenseLanes = useMemo(() => {
-    const rows = new Map<string, { name: string; icon: string; amount: number }>()
+    const rows = new Map<string, { id: string; name: string; icon: string; amount: number }>()
     for (const t of monthTransactions.filter(t => t.kind === 'expense')) {
       const category = t.category_id ? categoryMap[t.category_id] : undefined
       const key = category?.id || 'uncategorized'
-      const current = rows.get(key) || { name: category?.name || 'Senza categoria', icon: category?.icon || '•', amount: 0 }
+      const current = rows.get(key) || { id: key, name: category?.name || 'Senza categoria', icon: category?.icon || '•', amount: 0 }
       current.amount += Number(t.amount)
       rows.set(key, current)
     }
@@ -151,7 +151,7 @@ export function DashboardPage({ user }: { user: User }) {
       const matchesSearch = !normalized || [t.description, category?.name, account?.name].some(v => v?.toLowerCase().includes(normalized))
       const date = new Date(`${t.transaction_date}T12:00:00`)
       const matchesPeriod = period === 'all' || (period === 'today' && t.transaction_date === today()) || (period === 'week' && date >= weekStart) || (period === 'month' && t.transaction_date.startsWith(currentMonth))
-      return matchesSearch && matchesPeriod && (kindFilter === 'all' || t.kind === kindFilter) && (accountFilter === 'all' || t.account_id === accountFilter) && (categoryFilter === 'all' || t.category_id === categoryFilter)
+      return matchesSearch && matchesPeriod && (kindFilter === 'all' || t.kind === kindFilter) && (accountFilter === 'all' || t.account_id === accountFilter) && (categoryFilter === 'all' || (categoryFilter === 'uncategorized' ? !t.category_id : t.category_id === categoryFilter))
     })
   }, [transactions, search, period, kindFilter, accountFilter, categoryFilter, categoryMap, accountMap, currentMonth])
 
@@ -229,7 +229,7 @@ export function DashboardPage({ user }: { user: User }) {
           <Card className="rounded-[28px] p-5 sm:p-6">
             <div className="mb-5 flex items-center justify-between"><div><p className="section-kicker">Le corsie</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Spese per categoria</h2></div><button onClick={() => setActive('Movimenti')} className="flex items-center gap-1 text-xs font-medium text-blue-300 transition hover:text-blue-200">Tutti i movimenti <ChevronRight size={15} /></button></div>
             <div className="space-y-3">
-              {expenseLanes.length ? expenseLanes.map(lane => <FinanceLane key={lane.name} label={lane.name} icon={lane.icon} amount={shortEuro.format(lane.amount)} share={lane.width} detail={`${lane.share.toFixed(0)}% delle uscite del mese`} onClick={() => { const category = categories.find(c => c.name === lane.name); setCategoryFilter(category?.id || 'all'); setActive('Movimenti') }} />) : <EmptyState title="Nessuna uscita questo mese" description="Registra il primo movimento per vedere come si distribuiscono le spese nelle Corsie." />}
+              {expenseLanes.length ? expenseLanes.map(lane => <FinanceLane key={lane.name} label={lane.name} icon={lane.icon} amount={shortEuro.format(lane.amount)} share={lane.width} detail={`${lane.share.toFixed(0)}% delle uscite del mese`} onClick={() => { setCategoryFilter(lane.id); setActive('Movimenti') }} />) : <EmptyState title="Nessuna uscita questo mese" description="Registra il primo movimento per vedere come si distribuiscono le spese nelle Corsie." />}
             </div>
           </Card>
 
@@ -285,7 +285,7 @@ function MovementsView(props: any) {
           <select className="filter-field" value={period} onChange={e => setPeriod(e.target.value)}><option value="all">Ogni periodo</option><option value="month">Questo mese</option><option value="week">Ultimi 7 giorni</option><option value="today">Oggi</option></select>
           <select className="filter-field" value={kindFilter} onChange={e => setKindFilter(e.target.value)}><option value="all">Entrate e uscite</option><option value="income">Entrate</option><option value="expense">Uscite</option></select>
           <select className="filter-field" value={accountFilter} onChange={e => setAccountFilter(e.target.value)}><option value="all">Tutti i conti</option>{accounts.map((a: Account) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <select className="filter-field" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="all">Tutte le categorie</option>{categories.map((c: Category) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select>
+          <select className="filter-field" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="all">Tutte le categorie</option><option value="uncategorized">• Senza categoria</option>{categories.map((c: Category) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select>
         </div>
         <div className="mt-5 divide-y divide-white/[0.045]">
           {transactions.map((t: Transaction) => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date })} onDelete={() => void deleteTransaction(t.id)} /> })}
