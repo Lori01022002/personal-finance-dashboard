@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
-  ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Landmark, Plus,
+  ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
   CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check,
 } from 'lucide-react'
@@ -66,6 +66,8 @@ export function DashboardPage({ user }: { user: User }) {
   const [accountFilter, setAccountFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [active, setActive] = useState('Panoramica')
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(today())
   const [accountName, setAccountName] = useState('')
   const [accountType, setAccountType] = useState<AccountType>('bank')
   const [openingBalance, setOpeningBalance] = useState('')
@@ -377,7 +379,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.0.2</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.1.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -508,7 +510,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -583,6 +585,84 @@ function StoryCard({ icon, label, value, detail }: { icon: React.ReactNode; labe
 
 function Insight({ positive, text }: { positive: boolean; text: string }) {
   return <div className="flex gap-3 rounded-2xl border border-white/[0.05] bg-white/[0.022] p-3.5"><div className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${positive ? 'bg-emerald-300' : 'bg-amber-300'}`} /><p className="text-sm leading-6 text-slate-400">{text}</p></div>
+}
+
+
+function CalendarView({ month, setMonth, selectedDate, setSelectedDate, transactions, accountMap, categoryMap, onShowAll }: { month: Date; setMonth: (date: Date) => void; selectedDate: string; setSelectedDate: (date: string) => void; transactions: Transaction[]; accountMap: Record<string, Account>; categoryMap: Record<string, Category>; onShowAll: () => void }) {
+  const year = month.getFullYear()
+  const monthIndex = month.getMonth()
+  const firstDay = new Date(year, monthIndex, 1)
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate()
+  const leading = (firstDay.getDay() + 6) % 7
+  const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`
+  const monthTransactions = transactions.filter(t => t.transaction_date.startsWith(monthKey))
+  const income = monthTransactions.filter(t => t.kind === 'income').reduce((sum, t) => sum + Number(t.amount), 0)
+  const expense = monthTransactions.filter(t => t.kind === 'expense').reduce((sum, t) => sum + Number(t.amount), 0)
+  const byDate = new Map<string, Transaction[]>()
+  for (const transaction of monthTransactions) {
+    const items = byDate.get(transaction.transaction_date) || []
+    items.push(transaction)
+    byDate.set(transaction.transaction_date, items)
+  }
+  const cells: Array<{ key: string; day?: number; date?: string }> = []
+  for (let i = 0; i < leading; i++) cells.push({ key: `empty-${i}` })
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = `${monthKey}-${String(day).padStart(2, '0')}`
+    cells.push({ key: date, day, date })
+  }
+  while (cells.length % 7) cells.push({ key: `tail-${cells.length}` })
+  const selectedTransactions = byDate.get(selectedDate) || []
+  const selectedIncome = selectedTransactions.filter(t => t.kind === 'income').reduce((sum, t) => sum + Number(t.amount), 0)
+  const selectedExpense = selectedTransactions.filter(t => t.kind === 'expense').reduce((sum, t) => sum + Number(t.amount), 0)
+  const changeMonth = (delta: number) => {
+    const next = new Date(year, monthIndex + delta, 1)
+    setMonth(next)
+    setSelectedDate(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`)
+  }
+  const isToday = (date?: string) => date === today()
+  return <>
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="section-kicker">Analisi temporale</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Calendario finanziario</h1><p className="mt-2 text-sm text-slate-500">Guarda entrate e uscite nel giorno in cui sono avvenute.</p></div>
+      <button onClick={onShowAll} className="secondary-button !w-auto self-start sm:self-auto">Tutti i movimenti</button>
+    </div>
+    <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <QuickStat label="Entrate del mese" value={shortEuro.format(income)} note={month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })} icon={<ArrowDownLeft size={18} />} tone="positive" />
+      <QuickStat label="Uscite del mese" value={shortEuro.format(expense)} note={`${monthTransactions.length} movimenti`} icon={<ArrowUpRight size={18} />} tone="negative" />
+      <QuickStat label="Saldo del mese" value={shortEuro.format(income - expense)} note={income - expense >= 0 ? 'Mese in positivo' : 'Mese in negativo'} icon={<CalendarDays size={18} />} tone={income - expense >= 0 ? 'accent' : 'negative'} />
+    </div>
+    <div className="grid gap-5 xl:grid-cols-[1fr_390px]">
+      <Card className="rounded-[30px] p-4 sm:p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <button onClick={() => changeMonth(-1)} className="icon-button" aria-label="Mese precedente"><ChevronLeft size={19} /></button>
+          <div className="text-center"><p className="text-xl font-semibold capitalize text-white">{month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</p><p className="mt-1 text-xs text-slate-600">Seleziona un giorno per vedere il dettaglio</p></div>
+          <button onClick={() => changeMonth(1)} className="icon-button" aria-label="Mese successivo"><ChevronRight size={19} /></button>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">{['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(day => <div key={day} className="py-2">{day}</div>)}</div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {cells.map(cell => {
+            if (!cell.date) return <div key={cell.key} className="min-h-24 rounded-2xl bg-white/[0.01] sm:min-h-28" />
+            const dayTransactions = byDate.get(cell.date) || []
+            const dayIncome = dayTransactions.filter(t => t.kind === 'income').reduce((sum, t) => sum + Number(t.amount), 0)
+            const dayExpense = dayTransactions.filter(t => t.kind === 'expense').reduce((sum, t) => sum + Number(t.amount), 0)
+            const selected = selectedDate === cell.date
+            return <button key={cell.key} onClick={() => setSelectedDate(cell.date!)} className={`min-h-24 overflow-hidden rounded-2xl border p-2 text-left transition sm:min-h-28 ${selected ? 'border-blue-300/35 bg-blue-400/[0.09]' : 'border-white/[0.055] bg-white/[0.018] hover:border-blue-300/18 hover:bg-white/[0.035]'}`}>
+              <div className="flex items-center justify-between"><span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-medium ${isToday(cell.date) ? 'bg-blue-400 text-slate-950' : 'text-slate-400'}`}>{cell.day}</span>{dayTransactions.length > 0 && <span className="text-[9px] text-slate-600">{dayTransactions.length}</span>}</div>
+              <div className="mt-2 space-y-1">{dayIncome > 0 && <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-xs">+{shortEuro.format(dayIncome)}</p>}{dayExpense > 0 && <p className="truncate text-[10px] font-semibold text-rose-300 sm:text-xs">−{shortEuro.format(dayExpense)}</p>}</div>
+              <div className="mt-2 hidden gap-1 sm:flex">{dayTransactions.slice(0, 3).map(t => <span key={t.id} title={categoryMap[t.category_id || '']?.name || 'Senza categoria'} className="grid h-6 w-6 place-items-center rounded-lg bg-white/[0.04] text-[11px]">{categoryMap[t.category_id || '']?.icon || (t.kind === 'income' ? '↓' : '↑')}</span>)}</div>
+            </button>
+          })}
+        </div>
+      </Card>
+      <Card className="h-fit rounded-[30px] p-5 sm:p-6">
+        <p className="section-kicker">Giorno selezionato</p><h2 className="mt-1 text-xl font-semibold capitalize text-white">{new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+        <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-emerald-400/[0.06] p-3"><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Entrate</p><p className="mt-1 font-semibold text-emerald-300">+{shortEuro.format(selectedIncome)}</p></div><div className="rounded-2xl bg-rose-400/[0.06] p-3"><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Uscite</p><p className="mt-1 font-semibold text-rose-300">−{shortEuro.format(selectedExpense)}</p></div></div>
+        <div className="mt-4 divide-y divide-white/[0.045]">
+          {selectedTransactions.map(t => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <div key={t.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/[0.035]">{category?.icon || (t.kind === 'income' ? '↓' : '↑')}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{t.description || category?.name || 'Movimento'}</p><p className="mt-1 truncate text-xs text-slate-600">{category?.name || 'Senza categoria'} · {accountMap[t.account_id]?.name || 'Conto'}</p></div><p className={`shrink-0 text-sm font-semibold ${t.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{t.kind === 'income' ? '+' : '−'}{euro.format(Number(t.amount))}</p></div> })}
+          {!selectedTransactions.length && <EmptyState title="Nessun movimento" description="In questa data non risultano entrate o uscite registrate." />}
+        </div>
+      </Card>
+    </div>
+  </>
 }
 
 function MovementsView(props: any) {
