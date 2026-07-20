@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3, Camera, LockKeyhole, Copy, LifeBuoy, Shield,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3, Camera, LockKeyhole, Copy, LifeBuoy, Shield, Sun, Moon, Monitor,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -45,7 +45,8 @@ type CategoryBudget = { categoryId: string; limit: number }
 type InvestmentAsset = { id: string; name: string; symbol: string; type: 'stock' | 'etf' | 'crypto' | 'bond' | 'fund' | 'other'; quantity: number; averagePrice: number; currentPrice: number; createdAt: string }
 type InvestmentDraft = { id?: string; name: string; symbol: string; type: InvestmentAsset['type']; quantity: string; averagePrice: string; currentPrice: string }
 type UserProfile = { first_name: string; last_name: string; birth_year: string }
-type AppPreferences = { startPage: 'Panoramica' | 'Conti' | 'Movimenti'; showNotifications: boolean }
+type AppTheme = 'dark' | 'light' | 'system'
+type AppPreferences = { startPage: 'Panoramica' | 'Conti' | 'Movimenti'; showNotifications: boolean; theme: AppTheme }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -80,8 +81,8 @@ export function DashboardPage({ user }: { user: User }) {
   const [preferences, setPreferences] = useState<AppPreferences>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(`finance-os-app-preferences-${user.id}`) || '{}') as Partial<AppPreferences>
-      return { startPage: stored.startPage || 'Panoramica', showNotifications: stored.showNotifications ?? true }
-    } catch { return { startPage: 'Panoramica', showNotifications: true } }
+      return { startPage: stored.startPage || 'Panoramica', showNotifications: stored.showNotifications ?? true, theme: stored.theme || 'dark' }
+    } catch { return { startPage: 'Panoramica', showNotifications: true, theme: 'dark' } }
   })
   const [active, setActive] = useState<string>(() => {
     try {
@@ -218,6 +219,17 @@ export function DashboardPage({ user }: { user: User }) {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(preferencesStorageKey, JSON.stringify(preferences)) }, [preferences, preferencesStorageKey])
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const resolved = preferences.theme === 'system' ? (media.matches ? 'dark' : 'light') : preferences.theme
+      document.documentElement.dataset.theme = resolved
+      document.documentElement.style.colorScheme = resolved
+    }
+    applyTheme()
+    media.addEventListener?.('change', applyTheme)
+    return () => media.removeEventListener?.('change', applyTheme)
+  }, [preferences.theme])
   useEffect(() => { if (avatarUrl) localStorage.setItem(avatarStorageKey, avatarUrl); else localStorage.removeItem(avatarStorageKey) }, [avatarUrl, avatarStorageKey])
   useEffect(() => { localStorage.setItem(goalsStorageKey, JSON.stringify(goals)) }, [goals, goalsStorageKey])
   useEffect(() => { localStorage.setItem(budgetsStorageKey, JSON.stringify(budgets)) }, [budgets, budgetsStorageKey])
@@ -605,7 +617,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.3</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.4</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -926,21 +938,39 @@ function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }:
 
 
 function SettingsView({ preferences, setPreferences, onOpenProfile }: { preferences: AppPreferences; setPreferences: (value: AppPreferences) => void; onOpenProfile: () => void }) {
+  const themes: { id: AppTheme; label: string; description: string; icon: typeof Sun }[] = [
+    { id: 'light', label: 'Chiaro', description: 'Interfaccia luminosa', icon: Sun },
+    { id: 'dark', label: 'Scuro', description: 'Riduce la luminosità', icon: Moon },
+    { id: 'system', label: 'Sistema', description: 'Segue il dispositivo', icon: Monitor },
+  ]
   return <section className="mx-auto max-w-5xl">
     <div className="mb-7">
       <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-blue-300/70">Preferenze</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Impostazioni app</h1>
-      <p className="mt-2 text-sm text-slate-500">Personalizza il comportamento di Finance OS su questo dispositivo.</p>
+      <p className="mt-2 text-sm text-slate-500">Personalizza il comportamento e l’aspetto di Finance OS su questo dispositivo.</p>
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="p-6 lg:col-span-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Aspetto</p>
+        <h2 className="mt-2 text-lg font-semibold text-white">Tema dell’interfaccia</h2>
+        <p className="mt-1 text-xs leading-5 text-slate-500">La modifica viene applicata subito e salvata sul dispositivo.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {themes.map(({ id, label, description, icon: Icon }) => {
+            const selected = preferences.theme === id
+            return <button key={id} type="button" aria-pressed={selected} onClick={() => setPreferences({ ...preferences, theme: id })} className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${selected ? 'border-blue-400/45 bg-blue-400/10 ring-2 ring-blue-400/10' : 'border-white/[0.075] bg-white/[0.025] hover:bg-white/[0.05]'}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${selected ? 'bg-blue-400 text-slate-950' : 'bg-white/[0.05] text-slate-400'}`}><Icon size={19} /></span>
+              <span><span className="block text-sm font-semibold text-white">{label}</span><span className="mt-0.5 block text-xs text-slate-500">{description}</span></span>
+              {selected && <Check size={16} className="ml-auto text-blue-300" />}
+            </button>
+          })}
+        </div>
+      </Card>
       <Card className="p-6">
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Avvio</p>
         <h2 className="mt-2 text-lg font-semibold text-white">Pagina iniziale</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500">Scegli quale sezione mostrare quando apri l’app.</p>
         <select className="field mt-5" value={preferences.startPage} onChange={e => setPreferences({ ...preferences, startPage: e.target.value as AppPreferences['startPage'] })}>
-          <option value="Panoramica">Panoramica</option>
-          <option value="Conti">Conti</option>
-          <option value="Movimenti">Movimenti</option>
+          <option value="Panoramica">Panoramica</option><option value="Conti">Conti</option><option value="Movimenti">Movimenti</option>
         </select>
       </Card>
       <Card className="p-6">
