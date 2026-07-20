@@ -1,16 +1,5 @@
-# Finance OS v0.6.0
+# Finance OS v0.6
 
-Dashboard finanziaria personale con layout personalizzabile.
+Nuova Home narrativa, widget personalizzabili, corsie di spesa cliccabili, ricerca, import/export CSV e compatibilità con i dati localStorage precedenti.
 
-## Novità
-- Modalità Personalizza in stile widget
-- Widget visibili/nascosti a scelta
-- Riordino drag & drop
-- Salvataggio automatico per utente nel browser
-- Ripristino del layout predefinito
-
-## Avvio
-```bash
-npm install
-npm run dev
-```
+Carica tutti i file nella root del repository. Se dopo il deploy vedi ancora la vecchia versione, cancella i dati del sito/service worker oppure prova in navigazione privata: la vecchia PWA può restare nella cache.
