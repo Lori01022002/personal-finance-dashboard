@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -32,11 +32,14 @@ const accountTypeLabels: Record<AccountType, string> = {
 
 type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type TxDraft = { id?: string; account_id: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string }
-type DashboardWidgetId = 'feed' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'accounts' | 'recent'
+type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'accounts' | 'recent'
 type DashboardWidgetSize = 'half' | 'full'
+type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
+type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
+  { id: 'goals', label: 'Obiettivi finanziari', description: 'Traguardi, avanzamento e data stimata di raggiungimento.' },
   { id: 'patrimony', label: 'Patrimonio e andamento', description: 'Saldo complessivo e andamento degli ultimi 30 giorni.' },
   { id: 'summary', label: 'Riepilogo mensile', description: 'Entrate, uscite, risparmio e numero di conti.' },
   { id: 'metrics', label: 'Metriche rapide', description: 'Cash flow, media giornaliera, giorno più costoso e ultima entrata.' },
@@ -47,10 +50,11 @@ const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; descri
 ]
 
 const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id)
-const resizableWidgets: DashboardWidgetId[] = ['metrics', 'lanes', 'insights', 'accounts', 'recent']
-const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', accounts: 'full', recent: 'full' }
+const resizableWidgets: DashboardWidgetId[] = ['goals', 'metrics', 'lanes', 'insights', 'accounts', 'recent']
+const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', goals: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', accounts: 'full', recent: 'full' }
 const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today() })
+const emptyGoalDraft = (): GoalDraft => ({ name: '', emoji: '🎯', target: '', saved: '' })
 
 export function DashboardPage({ user }: { user: User }) {
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -71,6 +75,12 @@ export function DashboardPage({ user }: { user: User }) {
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false)
+  const [goalEditorOpen, setGoalEditorOpen] = useState(false)
+  const [goalDraft, setGoalDraft] = useState<GoalDraft>(emptyGoalDraft())
+  const goalsStorageKey = `finance-os-goals-${user.id}`
+  const [goals, setGoals] = useState<FinancialGoal[]>(() => {
+    try { return JSON.parse(localStorage.getItem(`finance-os-goals-${user.id}`) || '[]') as FinancialGoal[] } catch { return [] }
+  })
   const [draggedWidget, setDraggedWidget] = useState<DashboardWidgetId | null>(null)
   const [widgetOrder, setWidgetOrder] = useState<DashboardWidgetId[]>(() => {
     try {
@@ -117,6 +127,7 @@ export function DashboardPage({ user }: { user: User }) {
   useEffect(() => {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
+  useEffect(() => { localStorage.setItem(goalsStorageKey, JSON.stringify(goals)) }, [goals, goalsStorageKey])
 
   function toggleWidget(id: DashboardWidgetId) {
     setHiddenWidgets(current => current.includes(id) ? current.filter(widgetId => widgetId !== id) : [...current, id])
@@ -168,6 +179,30 @@ export function DashboardPage({ user }: { user: User }) {
     notify('Home ripristinata')
   }
   function notify(text: string) { setMessage(text); window.setTimeout(() => setMessage(''), 2400) }
+
+
+  function saveGoal() {
+    const target = Number(goalDraft.target.replace(',', '.'))
+    const saved = Number(goalDraft.saved.replace(',', '.') || 0)
+    if (!goalDraft.name.trim() || !Number.isFinite(target) || target <= 0 || !Number.isFinite(saved) || saved < 0) return setError('Inserisci nome, obiettivo e importo già risparmiato validi.')
+    const nextGoal: FinancialGoal = { id: goalDraft.id || crypto.randomUUID(), name: goalDraft.name.trim(), emoji: goalDraft.emoji.trim() || '🎯', target, saved: Math.min(saved, target), createdAt: new Date().toISOString() }
+    setGoals(current => goalDraft.id ? current.map(goal => goal.id === goalDraft.id ? { ...goal, ...nextGoal, createdAt: goal.createdAt } : goal) : [nextGoal, ...current])
+    setGoalDraft(emptyGoalDraft())
+    setGoalEditorOpen(false)
+    setError('')
+    notify(goalDraft.id ? 'Obiettivo aggiornato' : 'Obiettivo creato')
+  }
+
+  function editGoal(goal: FinancialGoal) {
+    setGoalDraft({ id: goal.id, name: goal.name, emoji: goal.emoji, target: String(goal.target), saved: String(goal.saved) })
+    setGoalEditorOpen(true)
+  }
+
+  function deleteGoal(id: string) {
+    if (!window.confirm('Eliminare questo obiettivo?')) return
+    setGoals(current => current.filter(goal => goal.id !== id))
+    notify('Obiettivo eliminato')
+  }
 
   async function addAccount() {
     const opening = Number(openingBalance.replace(',', '.') || 0)
@@ -265,6 +300,25 @@ export function DashboardPage({ user }: { user: User }) {
     }
   }, [transactions, monthTransactions, categoryMap, totals.expense, totals.income])
 
+
+  const averageMonthlySavings = useMemo(() => {
+    const monthly = new Map<string, { income: number; expense: number }>()
+    for (const transaction of transactions) {
+      const key = transaction.transaction_date.slice(0, 7)
+      const row = monthly.get(key) || { income: 0, expense: 0 }
+      if (transaction.kind === 'income') row.income += Number(transaction.amount)
+      else row.expense += Number(transaction.amount)
+      monthly.set(key, row)
+    }
+    const completed = [...monthly.entries()]
+      .filter(([key]) => key !== currentMonth)
+      .map(([, row]) => row.income - row.expense)
+      .filter(value => value > 0)
+      .slice(-6)
+    if (completed.length) return completed.reduce((sum, value) => sum + value, 0) / completed.length
+    return Math.max(0, financeStory.projectedSavings)
+  }, [transactions, currentMonth, financeStory.projectedSavings])
+
   const expenseLanes = useMemo(() => {
     const rows = new Map<string, { id: string; name: string; icon: string; amount: number }>()
     for (const t of monthTransactions.filter(t => t.kind === 'expense')) {
@@ -323,7 +377,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.9.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.0.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -354,6 +408,26 @@ export function DashboardPage({ user }: { user: User }) {
                 <StoryCard icon={<Gauge size={17} />} label="Giorno più costoso" value={financeStory.expensiveDay?.name || 'Nessun dato'} detail={financeStory.expensiveDay ? shortEuro.format(financeStory.expensiveDay.amount) : 'Ancora nessuna spesa'} />
                 <StoryCard icon={<Lightbulb size={17} />} label="Lettura rapida" value={totals.savingsRate >= 20 ? 'Ritmo solido' : totals.savingsRate >= 0 ? 'Margine ridotto' : 'Da riequilibrare'} detail={totals.income > 0 ? `${Math.round(totals.savingsRate)}% di risparmio` : 'Aggiungi un’entrata'} />
               </div>
+            </Card></WidgetFrame>
+
+            if (widgetId === 'goals') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[30px] p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div><p className="section-kicker flex items-center gap-2"><Target size={14} className="text-blue-300" />Obiettivi intelligenti</p><h2 className="mt-1 text-xl font-semibold text-white">I tuoi prossimi traguardi</h2><p className="mt-2 text-sm text-slate-500">La previsione usa il tuo risparmio medio mensile reale.</p></div>
+                <button onClick={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} className="secondary-button flex shrink-0 items-center justify-center gap-2"><Plus size={16} />Nuovo obiettivo</button>
+              </div>
+              {goals.length ? <div className="mt-5 grid gap-3 md:grid-cols-2">
+                {goals.map(goal => {
+                  const progress = Math.min(100, Math.max(0, (goal.saved / goal.target) * 100))
+                  const remaining = Math.max(0, goal.target - goal.saved)
+                  const months = averageMonthlySavings > 0 ? Math.ceil(remaining / averageMonthlySavings) : null
+                  const eta = months !== null ? new Date(new Date().getFullYear(), new Date().getMonth() + months, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) : null
+                  return <div key={goal.id} className="rounded-[24px] border border-white/[0.06] bg-white/[0.025] p-4">
+                    <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-xl">{goal.emoji}</div><div className="min-w-0"><p className="truncate font-semibold text-white">{goal.name}</p><p className="mt-1 text-xs text-slate-500">{shortEuro.format(goal.saved)} di {shortEuro.format(goal.target)}</p></div></div><div className="flex shrink-0 gap-1"><button onClick={() => editGoal(goal)} className="icon-button" title="Modifica obiettivo"><Pencil size={15} /></button><button onClick={() => deleteGoal(goal.id)} className="icon-button hover:text-rose-300" title="Elimina obiettivo"><Trash2 size={15} /></button></div></div>
+                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.055]"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+                    <div className="mt-3 flex items-end justify-between gap-4"><div><p className="text-2xl font-semibold tracking-tight text-white">{Math.round(progress)}%</p><p className="mt-1 text-xs text-slate-500">Mancano {shortEuro.format(remaining)}</p></div><div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Data stimata</p><p className="mt-1 text-sm font-medium text-blue-200">{remaining === 0 ? 'Raggiunto' : eta || 'Dati insufficienti'}</p></div></div>
+                  </div>
+                })}
+              </div> : <div className="mt-5 rounded-[24px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] p-7 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={22} /></div><p className="mt-3 font-medium text-slate-200">Nessun obiettivo ancora</p><p className="mt-1 text-sm text-slate-600">Crea il primo traguardo e Finance OS calcolerà quando potrai raggiungerlo.</p></div>}
             </Card></WidgetFrame>
 
             if (widgetId === 'patrimony') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
@@ -437,6 +511,8 @@ export function DashboardPage({ user }: { user: User }) {
       </> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
+      {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
+
       {widgetSettingsOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
         <Card className="w-full max-w-2xl rounded-[30px] p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
