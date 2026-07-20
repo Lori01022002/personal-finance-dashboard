@@ -19,7 +19,7 @@ export function TransactionItem({ icon, title, category, account, date, amount, 
         <p className="mt-1 truncate text-xs text-slate-500">{category} · {account} · {date}</p>
       </div>
       <div className="text-right">
-        <p className={`text-sm font-semibold ${kind === 'income' ? 'text-emerald-300' : 'text-red-400'}`}>{kind === 'income' ? '+' : '−'}{amount}</p>
+        <p className={`text-sm font-semibold ${kind === 'income' ? 'text-emerald-300' : 'text-slate-200'}`}>{kind === 'income' ? '+' : '−'}{amount}</p>
         <div className="mt-1 flex justify-end gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
           <button type="button" aria-label="Modifica" onClick={onEdit} className="icon-button"><Pencil size={14} /></button>
           <button type="button" aria-label="Elimina" onClick={onDelete} className="icon-button hover:text-rose-300"><Trash2 size={14} /></button>

@@ -1,2 +1,0 @@
-import type { ReactNode } from 'react'
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) { return <section className={`rounded-[24px] border border-white/[0.065] bg-[#0c1425]/82 p-5 shadow-[0_18px_60px_rgba(0,0,0,0.13)] backdrop-blur-xl transition duration-300 hover:border-white/[0.095] hover:shadow-[0_24px_80px_rgba(0,0,0,0.19)] ${className}`}>{children}</section> }
