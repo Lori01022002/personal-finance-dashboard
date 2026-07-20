@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, CheckCircle2,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -36,6 +36,7 @@ type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' 
 type DashboardWidgetSize = 'half' | 'full'
 type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
 type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
+type ImportRow = { id: string; date: string; description: string; amount: number; kind: TransactionKind; category_id: string; selected: boolean }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -237,6 +238,26 @@ export function DashboardPage({ user }: { user: User }) {
     if (!window.confirm('Eliminare definitivamente questo movimento?')) return
     const { error: deleteError } = await supabase.from('transactions').delete().eq('id', id)
     if (deleteError) setError(deleteError.message); else { notify('Movimento eliminato'); await load() }
+  }
+
+  async function importTransactions(rows: ImportRow[], accountId: string) {
+    const selected = rows.filter(row => row.selected)
+    if (!accountId) return setError('Seleziona il conto su cui importare i movimenti.')
+    if (!selected.length) return setError('Seleziona almeno un movimento da importare.')
+    setSaving(true)
+    const payload = selected.map(row => ({
+      user_id: user.id,
+      account_id: accountId,
+      category_id: row.category_id || null,
+      kind: row.kind,
+      amount: Math.abs(row.amount),
+      description: row.description.trim() || null,
+      transaction_date: row.date,
+    }))
+    const { error: importError } = await supabase.from('transactions').insert(payload)
+    setSaving(false)
+    if (importError) setError(importError.message)
+    else { notify(`${selected.length} movimenti importati`); await load(); setActive('Movimenti') }
   }
 
   const accountMap = useMemo(() => Object.fromEntries(accounts.map(a => [a.id, a])), [accounts])
@@ -510,7 +531,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} saving={saving} onImport={importTransactions} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -662,6 +683,90 @@ function CalendarView({ month, setMonth, selectedDate, setSelectedDate, transact
         </div>
       </Card>
     </div>
+  </>
+}
+
+
+function parseCsvDate(value: string) {
+  const clean = value.trim().replace(/^"|"$/g, '')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean
+  const match = clean.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)
+  if (!match) return ''
+  const year = match[3].length === 2 ? `20${match[3]}` : match[3]
+  return `${year}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
+}
+
+function parseCsvAmount(value: string) {
+  let clean = value.trim().replace(/[€$£\s]/g, '').replace(/^"|"$/g, '')
+  if (clean.includes(',') && clean.includes('.')) clean = clean.lastIndexOf(',') > clean.lastIndexOf('.') ? clean.replace(/\./g, '').replace(',', '.') : clean.replace(/,/g, '')
+  else if (clean.includes(',')) clean = clean.replace(',', '.')
+  return Number(clean)
+}
+
+function splitCsvLine(line: string, delimiter: string) {
+  const cells: string[] = []; let current = ''; let quoted = false
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i]
+    if (char === '"') { if (quoted && line[i + 1] === '"') { current += '"'; i += 1 } else quoted = !quoted }
+    else if (char === delimiter && !quoted) { cells.push(current.trim()); current = '' }
+    else current += char
+  }
+  cells.push(current.trim())
+  return cells
+}
+
+function suggestCategory(description: string, kind: TransactionKind, categories: Category[]) {
+  const text = description.toLowerCase()
+  const rules: [string[], string][] = [
+    [['stipendio','salary','bonifico stipendio'], 'Stipendio'], [['rimborso','refund'], 'Rimborsi'],
+    [['supermercato','market','conad','coop','carrefour','lidl','esselunga'], 'Spesa'], [['ristorante','bar ','caffe','caffè','pizza','deliveroo','glovo','mcdonald'], 'Ristoranti'],
+    [['benzina','eni','q8','tamoil','trenitalia','atac','uber','taxi','parcheggio'], 'Trasporti'], [['affitto','condominio','energia','enel','gas','internet'], 'Casa'],
+    [['palestra','gym','sport'], 'Sport'], [['amazon','zalando','negozio','store'], 'Shopping'], [['farmacia','medico','salute'], 'Salute'], [['hotel','booking','airbnb','volo','ryanair'], 'Viaggi'],
+  ]
+  const target = rules.find(([keywords]) => keywords.some(keyword => text.includes(keyword)))?.[1]
+  return categories.find(category => category.kind === kind && category.name === target)?.id || ''
+}
+
+function ImportView({ accounts, categories, saving, onImport }: { accounts: Account[]; categories: Category[]; saving: boolean; onImport: (rows: ImportRow[], accountId: string) => Promise<void> }) {
+  const [rows, setRows] = useState<ImportRow[]>([])
+  const [accountId, setAccountId] = useState(accounts[0]?.id || '')
+  const [fileName, setFileName] = useState('')
+  const [parseError, setParseError] = useState('')
+
+  async function readFile(file: File) {
+    setParseError(''); setFileName(file.name)
+    const text = await file.text()
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim())
+    if (lines.length < 2) return setParseError('Il CSV non contiene righe da importare.')
+    const delimiter = (lines[0].match(/;/g)?.length || 0) >= (lines[0].match(/,/g)?.length || 0) ? ';' : ','
+    const header = splitCsvLine(lines[0], delimiter).map(value => value.toLowerCase().trim())
+    const findColumn = (names: string[]) => header.findIndex(value => names.some(name => value.includes(name)))
+    const dateIndex = findColumn(['data','date']); const descriptionIndex = findColumn(['descrizione','description','causale','dettagli','operazione'])
+    const amountIndex = findColumn(['importo','amount','valore']); const debitIndex = findColumn(['addebito','dare','debit','uscita']); const creditIndex = findColumn(['accredito','avere','credit','entrata'])
+    if (dateIndex < 0 || (amountIndex < 0 && debitIndex < 0 && creditIndex < 0)) return setParseError('Non riconosco le colonne. Servono almeno Data e Importo, oppure Data, Entrate e Uscite.')
+    const parsed = lines.slice(1).map((line, index) => {
+      const cells = splitCsvLine(line, delimiter)
+      const date = parseCsvDate(cells[dateIndex] || '')
+      const description = cells[descriptionIndex] || 'Movimento importato'
+      let signed = amountIndex >= 0 ? parseCsvAmount(cells[amountIndex] || '') : 0
+      if (amountIndex < 0) { const debit = parseCsvAmount(cells[debitIndex] || '') || 0; const credit = parseCsvAmount(cells[creditIndex] || '') || 0; signed = credit > 0 ? credit : -Math.abs(debit) }
+      if (!date || !Number.isFinite(signed) || signed === 0) return null
+      const kind: TransactionKind = signed >= 0 ? 'income' : 'expense'
+      return { id: `${index}-${date}-${Math.abs(signed)}`, date, description, amount: Math.abs(signed), kind, category_id: suggestCategory(description, kind, categories), selected: true }
+    }).filter(Boolean) as ImportRow[]
+    if (!parsed.length) return setParseError('Nessuna riga valida trovata nel file.')
+    setRows(parsed)
+  }
+
+  const selectedCount = rows.filter(row => row.selected).length
+  const income = rows.filter(row => row.selected && row.kind === 'income').reduce((sum, row) => sum + row.amount, 0)
+  const expense = rows.filter(row => row.selected && row.kind === 'expense').reduce((sum, row) => sum + row.amount, 0)
+  return <>
+    <div className="mb-6"><p className="section-kicker">Importazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Importa estratto conto</h1><p className="mt-2 text-sm text-slate-500">Carica un CSV, controlla le righe riconosciute e conferma solo i movimenti corretti.</p></div>
+    {!accounts.length ? <Card className="rounded-[30px] p-8"><EmptyState title="Prima crea un conto" description="L'importazione ha bisogno di un conto di destinazione. Crealo dalla pagina Movimenti e poi torna qui." /></Card> : <div className="space-y-5">
+      <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><Upload size={28} className="text-blue-300" /><p className="mt-3 font-medium text-white">{fileName || 'Scegli un file CSV'}</p><p className="mt-1 text-xs text-slate-500">Supporta separatore virgola o punto e virgola</p><input type="file" accept=".csv,text/csv" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file) }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => setAccountId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500"><FileSpreadsheet size={17} className="mb-2 text-blue-300" />Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}</Card>
+      {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[820px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span></div>{rows.map(row => <div key={row.id} className="grid grid-cols-[44px_120px_1fr_130px_180px] items-center gap-3 border-b border-white/[0.045] px-2 py-3"><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><input className="filter-field" value={row.description} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, description: event.target.value } : item))} /><div className={`font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{row.kind === 'income' ? '+' : '−'}{euro.format(row.amount)}</div><select className="filter-field" value={row.category_id} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, category_id: event.target.value } : item))}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button></div></Card>}
+    </div>}
   </>
 }
 
