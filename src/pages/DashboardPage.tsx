@@ -235,6 +235,27 @@ export function DashboardPage({ user }: { user: User }) {
     else { setAccountName(''); setOpeningBalance(''); notify('Conto creato'); await load() }
   }
 
+
+  async function updateAccount(id: string, values: { name: string; type: AccountType; openingBalance: number }) {
+    if (!values.name.trim() || !Number.isFinite(values.openingBalance)) return setError('Inserisci nome e saldo iniziale validi.')
+    setSaving(true)
+    const { error: updateError } = await supabase.from('accounts').update({ name: values.name.trim(), type: values.type, opening_balance: values.openingBalance }).eq('id', id)
+    setSaving(false)
+    if (updateError) setError(updateError.message)
+    else { setError(''); notify('Conto aggiornato'); await load() }
+  }
+
+  async function deleteAccount(id: string) {
+    const linked = transactions.filter(transaction => transaction.account_id === id).length
+    if (linked > 0) return setError(`Questo conto contiene ${linked} ${linked === 1 ? 'movimento' : 'movimenti'}. Elimina o sposta prima i movimenti collegati.`)
+    if (!window.confirm('Eliminare definitivamente questo conto?')) return
+    setSaving(true)
+    const { error: deleteError } = await supabase.from('accounts').delete().eq('id', id)
+    setSaving(false)
+    if (deleteError) setError(deleteError.message)
+    else { setError(''); notify('Conto eliminato'); await load() }
+  }
+
   async function saveTransaction(source: TxDraft, closeEdit = false) {
     const amount = Number(source.amount.replace(',', '.'))
     if (!source.account_id || !Number.isFinite(amount) || amount <= 0 || !source.transaction_date) return setError('Inserisci conto, importo e data validi.')
@@ -549,7 +570,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} />}
 
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
       {goalEditorOpen && <div className="fixed inset-0 z-[76] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-lg rounded-[30px] p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="section-kicker">Obiettivo</p><h2 className="mt-1 text-2xl font-semibold text-white">{goalDraft.id ? 'Modifica obiettivo' : 'Nuovo obiettivo'}</h2></div><button className="icon-button" onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }}><X size={20} /></button></div><div className="mt-5 grid grid-cols-[88px_1fr] gap-3"><input className="field text-center text-xl" maxLength={4} value={goalDraft.emoji} onChange={e => setGoalDraft({ ...goalDraft, emoji: e.target.value })} aria-label="Emoji obiettivo" /><input className="field" placeholder="Nome, es. BMW GS" value={goalDraft.name} onChange={e => setGoalDraft({ ...goalDraft, name: e.target.value })} /></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="field" inputMode="decimal" placeholder="Costo obiettivo" value={goalDraft.target} onChange={e => setGoalDraft({ ...goalDraft, target: e.target.value })} /><input className="field" inputMode="decimal" placeholder="Già risparmiato" value={goalDraft.saved} onChange={e => setGoalDraft({ ...goalDraft, saved: e.target.value })} /></div><p className="mt-3 text-xs leading-5 text-slate-600">La data prevista viene calcolata usando la media dei mesi in cui hai avuto un risparmio positivo. Se non ci sono mesi completi, viene usata la previsione del mese corrente.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => { setGoalEditorOpen(false); setGoalDraft(emptyGoalDraft()) }} className="secondary-button">Annulla</button><button onClick={saveGoal} className="primary-button flex items-center justify-center gap-2"><Check size={16} />Salva obiettivo</button></div></Card></div>}
@@ -605,6 +626,100 @@ export function DashboardPage({ user }: { user: User }) {
   </AppShell>
 }
 
+
+
+type AccountWithBalance = Account & { computedBalance: number }
+
+function AccountsView({ accounts, transactions, saving, accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, onAdd, onUpdate, onDelete, onOpenMovements }: {
+  accounts: AccountWithBalance[]
+  transactions: Transaction[]
+  saving: boolean
+  accountName: string
+  setAccountName: (value: string) => void
+  accountType: AccountType
+  setAccountType: (value: AccountType) => void
+  openingBalance: string
+  setOpeningBalance: (value: string) => void
+  onAdd: () => void
+  onUpdate: (id: string, values: { name: string; type: AccountType; openingBalance: number }) => void
+  onDelete: (id: string) => void
+  onOpenMovements: (id: string) => void
+}) {
+  const [creating, setCreating] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editType, setEditType] = useState<AccountType>('bank')
+  const [editOpening, setEditOpening] = useState('')
+
+  const totalBalance = accounts.reduce((sum, account) => sum + account.computedBalance, 0)
+  const totalOpening = accounts.reduce((sum, account) => sum + Number(account.opening_balance), 0)
+  const totalMovements = transactions.length
+
+  function startEdit(account: AccountWithBalance) {
+    setEditingId(account.id)
+    setEditName(account.name)
+    setEditType(account.type)
+    setEditOpening(String(account.opening_balance))
+  }
+
+  function submitEdit() {
+    if (!editingId) return
+    const value = Number(editOpening.replace(',', '.'))
+    onUpdate(editingId, { name: editName, type: editType, openingBalance: value })
+    setEditingId(null)
+  }
+
+  function submitCreate() {
+    onAdd()
+    setCreating(false)
+  }
+
+  return <div className="mx-auto max-w-[1280px]">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="section-kicker">Patrimonio</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Conti</h1><p className="mt-2 text-sm text-slate-500">Gestisci le disponibilità che alimentano il patrimonio e tutti i movimenti.</p></div>
+      {accounts.length > 0 && <button onClick={() => setCreating(true)} className="primary-button !w-auto flex items-center justify-center gap-2 self-start sm:self-auto"><Plus size={16} />Nuovo conto</button>}
+    </div>
+
+    <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <QuickStat label="Disponibilità totale" value={euro.format(totalBalance)} note={`${accounts.length} ${accounts.length === 1 ? 'conto attivo' : 'conti attivi'}`} icon={<WalletCards size={18} />} tone={totalBalance >= 0 ? 'positive' : 'negative'} />
+      <QuickStat label="Saldo iniziale" value={euro.format(totalOpening)} note="Somma dei saldi di apertura" icon={<Landmark size={18} />} tone="accent" />
+      <QuickStat label="Movimenti collegati" value={String(totalMovements)} note="Su tutti i conti" icon={<ArrowUpRight size={18} />} tone="accent" />
+    </div>
+
+    {accounts.length === 0 ? <Card className="mt-4 rounded-[28px] p-5 sm:p-6">
+      {!creating ? <div className="grid min-h-[260px] place-items-center rounded-[24px] border border-dashed border-white/[0.09] bg-white/[0.015] px-4 text-center">
+        <div><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><WalletCards size={22} /></div><h2 className="mt-4 text-base font-semibold text-white">Nessun conto ancora</h2><p className="mt-2 text-sm text-slate-600">Crea il primo conto per iniziare a calcolare patrimonio e disponibilità.</p><button onClick={() => setCreating(true)} className="primary-button !w-auto mx-auto mt-5 flex items-center justify-center gap-2"><Plus size={16} />Crea il primo conto</button></div>
+      </div> : <AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} />}
+    </Card> : <>
+      {creating && <Card className="mt-4 rounded-[28px] p-5 sm:p-6"><AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} /></Card>}
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {accounts.map(account => {
+          const accountTransactions = transactions.filter(transaction => transaction.account_id === account.id)
+          const income = accountTransactions.filter(transaction => transaction.kind === 'income').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+          const expense = accountTransactions.filter(transaction => transaction.kind === 'expense').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+          const isEditing = editingId === account.id
+          return <Card key={account.id} className="rounded-[28px] p-5 sm:p-6">
+            {isEditing ? <div>
+              <div className="flex items-center justify-between"><div><p className="section-kicker">Modifica conto</p><h2 className="mt-1 text-xl font-semibold text-white">{account.name}</h2></div><button className="icon-button" onClick={() => setEditingId(null)}><X size={18} /></button></div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2"><input className="field" value={editName} onChange={event => setEditName(event.target.value)} placeholder="Nome del conto" /><select className="field" value={editType} onChange={event => setEditType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+              <input className="field mt-3" inputMode="decimal" value={editOpening} onChange={event => setEditOpening(event.target.value)} placeholder="Saldo iniziale" />
+              <div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={() => setEditingId(null)}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={submitEdit}><Check size={16} />Salva</button></div>
+            </div> : <>
+              <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Landmark size={20} /></div><div className="min-w-0"><h2 className="truncate text-lg font-semibold text-white">{account.name}</h2><p className="mt-1 text-xs text-slate-600">{accountTypeLabels[account.type]}</p></div></div><div className="flex gap-1"><button className="icon-button" title="Modifica conto" onClick={() => startEdit(account)}><Pencil size={16} /></button><button className="icon-button text-rose-300" title={accountTransactions.length ? 'Il conto contiene movimenti' : 'Elimina conto'} onClick={() => onDelete(account.id)}><Trash2 size={16} /></button></div></div>
+              <p className={`mt-6 text-3xl font-semibold tracking-[-0.04em] ${account.computedBalance >= 0 ? 'text-white' : 'text-rose-300'}`}>{euro.format(account.computedBalance)}</p><p className="mt-1 text-xs text-slate-600">Saldo disponibile</p>
+              <div className="mt-5 grid grid-cols-3 gap-2"><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Entrate</p><p className="mt-1 text-sm font-semibold text-emerald-300">+{shortEuro.format(income)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Uscite</p><p className="mt-1 text-sm font-semibold text-rose-300">-{shortEuro.format(expense)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Movimenti</p><p className="mt-1 text-sm font-semibold text-white">{accountTransactions.length}</p></div></div>
+              <button onClick={() => onOpenMovements(account.id)} className="secondary-button mt-4 flex w-full items-center justify-center gap-2">Mostra movimenti <ChevronRight size={16} /></button>
+            </>}
+          </Card>
+        })}
+      </div>
+    </>}
+  </div>
+}
+
+function AccountCreateForm({ accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, saving, onCancel, onSubmit }: { accountName: string; setAccountName: (value: string) => void; accountType: AccountType; setAccountType: (value: AccountType) => void; openingBalance: string; setOpeningBalance: (value: string) => void; saving: boolean; onCancel: () => void; onSubmit: () => void }) {
+  return <div><div><p className="section-kicker">Nuova disponibilità</p><h2 className="mt-1 text-xl font-semibold text-white">Aggiungi conto</h2><p className="mt-2 text-sm text-slate-600">Inserisci il saldo reale alla data di creazione. I movimenti successivi aggiorneranno automaticamente la disponibilità.</p></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><input className="field" placeholder="Nome del conto" value={accountName} onChange={event => setAccountName(event.target.value)} /><select className="field" value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={event => setOpeningBalance(event.target.value)} /></div><div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={onCancel}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={onSubmit}><Plus size={16} />Crea conto</button></div></div>
+}
 
 function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }: { goals: FinancialGoal[]; averageMonthlySavings: number; onCreate: () => void; onEdit: (goal: FinancialGoal) => void; onDelete: (id: string) => void }) {
   const totalTarget = goals.reduce((sum, goal) => sum + goal.target, 0)
