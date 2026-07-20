@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -31,12 +32,14 @@ const accountTypeLabels: Record<AccountType, string> = {
 
 type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type TxDraft = { id?: string; account_id: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string }
-type DashboardWidgetId = 'patrimony' | 'summary' | 'lanes' | 'insights' | 'accounts' | 'recent'
+type DashboardWidgetId = 'feed' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'accounts' | 'recent'
 type DashboardWidgetSize = 'half' | 'full'
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
+  { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
   { id: 'patrimony', label: 'Patrimonio e andamento', description: 'Saldo complessivo e andamento degli ultimi 30 giorni.' },
   { id: 'summary', label: 'Riepilogo mensile', description: 'Entrate, uscite, risparmio e numero di conti.' },
+  { id: 'metrics', label: 'Metriche rapide', description: 'Cash flow, media giornaliera, giorno più costoso e ultima entrata.' },
   { id: 'lanes', label: 'Corsie di spesa', description: 'Distribuzione delle uscite per categoria.' },
   { id: 'insights', label: 'In sintesi', description: 'Indicazioni immediate generate dai tuoi dati.' },
   { id: 'accounts', label: 'Disponibilità conti', description: 'Saldo aggiornato dei conti collegati.' },
@@ -44,9 +47,9 @@ const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; descri
 ]
 
 const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id)
-const resizableWidgets: DashboardWidgetId[] = ['lanes', 'insights', 'accounts', 'recent']
-const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { patrimony: 'full', summary: 'full', lanes: 'full', insights: 'full', accounts: 'full', recent: 'full' }
-const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v07'
+const resizableWidgets: DashboardWidgetId[] = ['metrics', 'lanes', 'insights', 'accounts', 'recent']
+const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', accounts: 'full', recent: 'full' }
+const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today() })
 
 export function DashboardPage({ user }: { user: User }) {
@@ -218,6 +221,50 @@ export function DashboardPage({ user }: { user: User }) {
     computedBalance: Number(account.opening_balance) + transactions.filter(t => t.account_id === account.id).reduce((sum, t) => sum + (t.kind === 'income' ? Number(t.amount) : -Number(t.amount)), 0),
   })), [accounts, transactions])
 
+  const financeStory = useMemo(() => {
+    const now = new Date()
+    const elapsedDays = Math.max(1, now.getDate())
+    const previousMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const previousMonthPrefix = `${previousMonthDate.getFullYear()}-${String(previousMonthDate.getMonth() + 1).padStart(2, '0')}`
+    const previousComparableExpense = transactions
+      .filter(t => t.kind === 'expense' && t.transaction_date.startsWith(previousMonthPrefix) && Number(t.transaction_date.slice(8, 10)) <= elapsedDays)
+      .reduce((sum, t) => sum + Number(t.amount), 0)
+    const expenseChange = previousComparableExpense > 0 ? ((totals.expense - previousComparableExpense) / previousComparableExpense) * 100 : null
+
+    const categoryTotals = new Map<string, { name: string; icon: string; amount: number }>()
+    for (const t of monthTransactions.filter(t => t.kind === 'expense')) {
+      const category = t.category_id ? categoryMap[t.category_id] : undefined
+      const key = category?.id || 'uncategorized'
+      const row = categoryTotals.get(key) || { name: category?.name || 'Senza categoria', icon: category?.icon || '•', amount: 0 }
+      row.amount += Number(t.amount)
+      categoryTotals.set(key, row)
+    }
+    const topCategory = [...categoryTotals.values()].sort((a, b) => b.amount - a.amount)[0]
+
+    const weekdayTotals = new Map<number, number>()
+    for (const t of monthTransactions.filter(t => t.kind === 'expense')) {
+      const weekday = new Date(`${t.transaction_date}T12:00:00`).getDay()
+      weekdayTotals.set(weekday, (weekdayTotals.get(weekday) || 0) + Number(t.amount))
+    }
+    const expensiveWeekday = [...weekdayTotals.entries()].sort((a, b) => b[1] - a[1])[0]
+    const weekdayNames = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato']
+
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    const projectedExpense = (totals.expense / elapsedDays) * daysInMonth
+    const projectedSavings = totals.income - projectedExpense
+    const sevenDaysAgo = new Date(now); sevenDaysAgo.setDate(now.getDate() - 6)
+    const recentSeven = transactions.filter(t => new Date(`${t.transaction_date}T12:00:00`) >= sevenDaysAgo)
+    const sevenDayCashFlow = recentSeven.reduce((sum, t) => sum + (t.kind === 'income' ? Number(t.amount) : -Number(t.amount)), 0)
+    const averageDailyExpense = totals.expense / elapsedDays
+    const lastIncome = transactions.find(t => t.kind === 'income')
+
+    return {
+      previousComparableExpense, expenseChange, topCategory,
+      expensiveDay: expensiveWeekday ? { name: weekdayNames[expensiveWeekday[0]], amount: expensiveWeekday[1] } : null,
+      projectedSavings, sevenDayCashFlow, averageDailyExpense, lastIncome,
+    }
+  }, [transactions, monthTransactions, categoryMap, totals.expense, totals.income])
+
   const expenseLanes = useMemo(() => {
     const rows = new Map<string, { id: string; name: string; icon: string; amount: number }>()
     for (const t of monthTransactions.filter(t => t.kind === 'expense')) {
@@ -276,7 +323,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.8.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.9.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -289,6 +336,25 @@ export function DashboardPage({ user }: { user: User }) {
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {widgetOrder.map(widgetId => {
             if (hiddenWidgets.includes(widgetId)) return null
+
+            if (widgetId === 'feed') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="finance-feed rounded-[30px] p-5 sm:p-7">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-2xl">
+                  <p className="section-kicker flex items-center gap-2"><Sparkles size={13} className="text-blue-300" />Finance Feed</p>
+                  <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">{totals.savings >= 0 ? `Questo mese hai tenuto da parte ${shortEuro.format(totals.savings)}.` : `Questo mese stai spendendo ${shortEuro.format(Math.abs(totals.savings))} oltre le entrate.`}</h2>
+                  <p className="mt-3 text-sm leading-6 text-slate-400">{financeStory.expenseChange === null ? 'Servono i dati del mese precedente per creare un confronto preciso.' : financeStory.expenseChange <= 0 ? `Hai speso il ${Math.abs(Math.round(financeStory.expenseChange))}% in meno rispetto allo stesso periodo del mese scorso.` : `Hai speso il ${Math.round(financeStory.expenseChange)}% in più rispetto allo stesso periodo del mese scorso.`}</p>
+                </div>
+                <div className={`rounded-2xl border px-4 py-3 ${financeStory.projectedSavings >= 0 ? 'border-emerald-300/15 bg-emerald-400/[0.07]' : 'border-rose-300/15 bg-rose-400/[0.07]'}`}>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Previsione fine mese</p>
+                  <p className={`mt-1 text-xl font-semibold ${financeStory.projectedSavings >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{financeStory.projectedSavings >= 0 ? '+' : '-'}{shortEuro.format(Math.abs(financeStory.projectedSavings))}</p>
+                </div>
+              </div>
+              <div className="mt-6 grid gap-3 md:grid-cols-3">
+                <StoryCard icon={<Utensils size={17} />} label="Categoria principale" value={financeStory.topCategory ? `${financeStory.topCategory.icon} ${financeStory.topCategory.name}` : 'Nessun dato'} detail={financeStory.topCategory ? shortEuro.format(financeStory.topCategory.amount) : 'Registra un’uscita'} />
+                <StoryCard icon={<Gauge size={17} />} label="Giorno più costoso" value={financeStory.expensiveDay?.name || 'Nessun dato'} detail={financeStory.expensiveDay ? shortEuro.format(financeStory.expensiveDay.amount) : 'Ancora nessuna spesa'} />
+                <StoryCard icon={<Lightbulb size={17} />} label="Lettura rapida" value={totals.savingsRate >= 20 ? 'Ritmo solido' : totals.savingsRate >= 0 ? 'Margine ridotto' : 'Da riequilibrare'} detail={totals.income > 0 ? `${Math.round(totals.savingsRate)}% di risparmio` : 'Aggiungi un’entrata'} />
+              </div>
+            </Card></WidgetFrame>
 
             if (widgetId === 'patrimony') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
               <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
@@ -320,6 +386,13 @@ export function DashboardPage({ user }: { user: User }) {
               <QuickStat label="Uscite" value={shortEuro.format(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
               <QuickStat label="Risparmio" value={shortEuro.format(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
               <QuickStat label="Conti" value={String(accounts.length)} note="Disponibilità collegate" icon={<WalletCards size={18} />} tone="accent" />
+            </div></WidgetFrame>
+
+            if (widgetId === 'metrics') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <QuickStat label="Cash flow" value={`${financeStory.sevenDayCashFlow >= 0 ? '+' : '-'}${shortEuro.format(Math.abs(financeStory.sevenDayCashFlow))}`} note="Ultimi 7 giorni" icon={<PiggyBank size={18} />} tone={financeStory.sevenDayCashFlow >= 0 ? 'positive' : 'negative'} />
+              <QuickStat label="Spesa media" value={`${shortEuro.format(financeStory.averageDailyExpense)}/g`} note="Nel mese corrente" icon={<Gauge size={18} />} tone="accent" />
+              <QuickStat label="Giorno più costoso" value={financeStory.expensiveDay?.name || '—'} note={financeStory.expensiveDay ? shortEuro.format(financeStory.expensiveDay.amount) : 'Nessuna uscita'} icon={<CalendarDays size={18} />} tone="negative" />
+              <QuickStat label="Ultima entrata" value={financeStory.lastIncome ? `+${shortEuro.format(Number(financeStory.lastIncome.amount))}` : '—'} note={financeStory.lastIncome?.description || 'Nessuna entrata'} icon={<ArrowDownLeft size={18} />} tone="positive" />
             </div></WidgetFrame>
 
             if (widgetId === 'lanes') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[28px] p-5 sm:p-6">
@@ -426,6 +499,10 @@ function WidgetFrame({ children, onRemove, size = 'full', widgetId, draggedWidge
     <button onClick={onRemove} className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-xl border border-white/[0.07] bg-[#0b1220]/85 text-slate-500 opacity-100 shadow-lg backdrop-blur transition sm:opacity-0 hover:border-rose-300/20 hover:bg-rose-400/10 hover:text-rose-300 group-hover/widget:opacity-100 focus:opacity-100" title="Rimuovi widget dalla Home" aria-label="Rimuovi widget dalla Home"><X size={15} /></button>
     {children}
   </div>
+}
+
+function StoryCard({ icon, label, value, detail }: { icon: React.ReactNode; label: string; value: string; detail: string }) {
+  return <div className="rounded-2xl border border-white/[0.055] bg-black/10 p-4"><div className="flex items-center gap-2 text-blue-300">{icon}<span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">{label}</span></div><p className="mt-3 truncate text-base font-semibold text-slate-100">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></div>
 }
 
 function Insight({ positive, text }: { positive: boolean; text: string }) {
