@@ -377,7 +377,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.0.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.0.2</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -413,7 +413,7 @@ export function DashboardPage({ user }: { user: User }) {
             if (widgetId === 'goals') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[30px] p-5 sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0"><p className="section-kicker flex items-center gap-2"><Target size={14} className="text-blue-300" />Obiettivi intelligenti</p><h2 className="mt-1 text-xl font-semibold text-white">I tuoi prossimi traguardi</h2><p className="mt-2 text-sm text-slate-500">La previsione usa il tuo risparmio medio mensile reale.</p></div>
-                <button onClick={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} className="secondary-button !w-auto max-w-full self-start flex shrink-0 items-center justify-center gap-2 whitespace-nowrap sm:self-auto"><Plus size={16} />Nuovo obiettivo</button>
+                {goals.length > 0 && <button onClick={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} className="secondary-button !w-auto max-w-full self-start flex shrink-0 items-center justify-center gap-2 whitespace-nowrap sm:self-auto"><Plus size={16} />Nuovo obiettivo</button>}
               </div>
               {goals.length ? <div className="mt-5 grid gap-3 md:grid-cols-2">
                 {goals.map(goal => {
