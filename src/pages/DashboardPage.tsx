@@ -8,7 +8,7 @@ import {
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
 import { Card } from '../components/Card'
-import { AppShell, type GlobalSearchResult } from '../components/layout/AppShell'
+import { AppShell, type FinanceNotification, type GlobalSearchResult } from '../components/layout/AppShell'
 import { FinanceLane } from '../components/FinanceLane'
 import { QuickStat } from '../components/QuickStat'
 import { TransactionItem } from '../components/TransactionItem'
@@ -83,6 +83,10 @@ export function DashboardPage({ user }: { user: User }) {
       const stored = JSON.parse(localStorage.getItem(`finance-os-app-preferences-${user.id}`) || '{}') as Partial<AppPreferences>
       return { startPage: stored.startPage || 'Panoramica', showNotifications: stored.showNotifications ?? true, theme: stored.theme || 'dark' }
     } catch { return { startPage: 'Panoramica', showNotifications: true, theme: 'dark' } }
+  })
+  const notificationReadStorageKey = `finance-os-read-notifications-${user.id}`
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(`finance-os-read-notifications-${user.id}`) || '[]') as string[] } catch { return [] }
   })
   const [active, setActive] = useState<string>(() => {
     try {
@@ -219,6 +223,7 @@ export function DashboardPage({ user }: { user: User }) {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(preferencesStorageKey, JSON.stringify(preferences)) }, [preferences, preferencesStorageKey])
+  useEffect(() => { localStorage.setItem(notificationReadStorageKey, JSON.stringify(readNotificationIds)) }, [readNotificationIds, notificationReadStorageKey])
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const applyTheme = () => {
@@ -402,6 +407,43 @@ export function DashboardPage({ user }: { user: User }) {
     ...account,
     computedBalance: Number(account.opening_balance) + transactions.filter(t => t.account_id === account.id).reduce((sum, t) => sum + (t.kind === 'income' ? Number(t.amount) : -Number(t.amount)), 0),
   })), [accounts, transactions])
+
+  const notifications = useMemo<FinanceNotification[]>(() => {
+    const items: FinanceNotification[] = []
+    const spentByCategory = new Map<string, number>()
+    for (const transaction of monthTransactions.filter(item => item.kind === 'expense')) {
+      if (!transaction.category_id) continue
+      spentByCategory.set(transaction.category_id, (spentByCategory.get(transaction.category_id) || 0) + Number(transaction.amount))
+    }
+    for (const budget of budgets) {
+      const spent = spentByCategory.get(budget.categoryId) || 0
+      const category = categoryMap[budget.categoryId]
+      if (budget.limit > 0 && spent >= budget.limit) {
+        const over = spent - budget.limit
+        items.push({ id: `budget-over-${currentMonth}-${budget.categoryId}`, type: 'budget', title: `Budget ${category?.name || 'categoria'} superato`, message: over > 0 ? `Hai superato il limite mensile di ${euro.format(over)}.` : 'Hai raggiunto il limite mensile impostato.', destination: 'Budget' })
+      } else if (budget.limit > 0 && spent / budget.limit >= 0.8) {
+        items.push({ id: `budget-warning-${currentMonth}-${budget.categoryId}`, type: 'budget', title: `Budget ${category?.name || 'categoria'} quasi esaurito`, message: `Hai utilizzato il ${Math.round(spent / budget.limit * 100)}% del limite mensile.`, destination: 'Budget' })
+      }
+    }
+    for (const goal of goals) {
+      const progress = goal.target > 0 ? goal.saved / goal.target : 0
+      if (progress >= 1) items.push({ id: `goal-complete-${goal.id}`, type: 'goal', title: `Obiettivo raggiunto: ${goal.name}`, message: `Hai completato il tuo obiettivo da ${euro.format(goal.target)}.`, destination: 'Obiettivi' })
+      else if (progress >= 0.75) items.push({ id: `goal-75-${goal.id}`, type: 'goal', title: `${goal.name} è al ${Math.round(progress * 100)}%`, message: `Ti mancano ${euro.format(Math.max(0, goal.target - goal.saved))} per raggiungerlo.`, destination: 'Obiettivi' })
+      else if (progress >= 0.5) items.push({ id: `goal-50-${goal.id}`, type: 'goal', title: `${goal.name}: metà strada`, message: `Hai già accantonato ${euro.format(goal.saved)}.`, destination: 'Obiettivi' })
+    }
+    const negativeAccounts = accountBalances.filter(account => account.computedBalance < 0)
+    for (const account of negativeAccounts) items.push({ id: `negative-account-${account.id}`, type: 'account', title: `${account.name} è in negativo`, message: `Il saldo disponibile è ${euro.format(account.computedBalance)}.`, destination: 'Conti' })
+    if (!items.length && transactions.length > 0) items.push({ id: `monthly-summary-${currentMonth}`, type: 'info', title: 'Situazione aggiornata', message: `Questo mese hai registrato ${monthTransactions.length} movimenti. Saldo mensile: ${euro.format(totals.savings)}.`, destination: 'Panoramica' })
+    return items.slice(0, 12)
+  }, [monthTransactions, budgets, categoryMap, goals, accountBalances, transactions.length, currentMonth, totals.savings])
+
+  function markNotificationRead(id: string) {
+    setReadNotificationIds(current => current.includes(id) ? current : [...current, id])
+  }
+
+  function markAllNotificationsRead() {
+    setReadNotificationIds(current => [...new Set([...current, ...notifications.map(item => item.id)])])
+  }
 
   const financeStory = useMemo(() => {
     const now = new Date()
@@ -609,7 +651,7 @@ export function DashboardPage({ user }: { user: User }) {
   const visibleCategories = categories.filter(c => c.kind === draft.kind)
   const greeting = new Date().getHours() < 13 ? 'Buongiorno' : new Date().getHours() < 19 ? 'Buon pomeriggio' : 'Buonasera'
 
-  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} searchResults={globalSearchResults} onSearchResultSelect={openGlobalSearchResult} active={active} onNavigate={setActive}>
+  return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} notifications={notifications} readNotificationIds={readNotificationIds} onMarkNotificationRead={markNotificationRead} onMarkAllNotificationsRead={markAllNotificationsRead} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} searchResults={globalSearchResults} onSearchResultSelect={openGlobalSearchResult} active={active} onNavigate={setActive}>
     <div className="mx-auto max-w-[1480px] animate-page-enter">
       {error && <div className="mb-5 flex items-center justify-between rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"><span>{error}</span><button onClick={() => setError('')}><X size={17} /></button></div>}
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
