@@ -1,5 +1,16 @@
-# Finance OS v0.6
+# Finance OS v0.6.1
 
-Nuova Home narrativa, widget personalizzabili, corsie di spesa cliccabili, ricerca, import/export CSV e compatibilità con i dati localStorage precedenti.
+Questa build forza l’aggiornamento della PWA e rimuove la vecchia cache.
 
-Carica tutti i file nella root del repository. Se dopo il deploy vedi ancora la vecchia versione, cancella i dati del sito/service worker oppure prova in navigazione privata: la vecchia PWA può restare nella cache.
+## Caricamento corretto su GitHub
+
+Apri lo ZIP e carica direttamente nella root del repository questi elementi:
+- index.html
+- manifest.webmanifest
+- service-worker.js
+- cartella icons
+- README.md
+
+Non caricare la cartella esterna `dashboard-finanziaria-v0.6.1` come sottocartella.
+
+Dopo il deploy, verifica che in alto compaia chiaramente `Finance OS v0.6.1`.
