@@ -32,7 +32,7 @@ function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (v
     <div className="mt-auto border-t border-white/[0.06] pt-5">
       <button type="button" className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.04] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button>
       <div className="mt-4 rounded-2xl border border-emerald-400/10 bg-emerald-400/[0.05] p-4">
-        <div className="flex items-center gap-2 text-xs font-medium text-emerald-300"><BarChart3 size={15} />Finance OS v0.4</div>
+        <div className="flex items-center gap-2 text-xs font-medium text-emerald-300"><BarChart3 size={15} />Finance OS v0.4.1</div>
         <p className="mt-2 text-xs leading-5 text-slate-500">Ricerca, filtri, categorie e gestione completa dei movimenti.</p>
       </div>
     </div>
