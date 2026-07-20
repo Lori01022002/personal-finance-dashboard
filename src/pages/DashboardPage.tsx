@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Landmark, Plus,
@@ -51,6 +51,7 @@ export function DashboardPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [chartHoverIndex, setChartHoverIndex] = useState<number | null>(null)
 
   async function load() {
     const [a, c, t] = await Promise.all([
@@ -171,7 +172,11 @@ export function DashboardPage({ user }: { user: User }) {
       return { key, value: last }
     })
     const values = points.map(p => p.value); const min = Math.min(...values); const max = Math.max(...values); const range = Math.max(1, max - min)
-    return points.map((p, i) => ({ x: (i / (days - 1)) * 100, y: 86 - ((p.value - min) / range) * 68 }))
+    return points.map((p, i) => ({
+      ...p,
+      x: (i / (days - 1)) * 100,
+      y: 86 - ((p.value - min) / range) * 68,
+    }))
   }, [transactions, totals.balance])
 
   const trendPath = trend.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
@@ -186,7 +191,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.5</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v0.5.3</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">Una lettura semplice della tua situazione finanziaria.</p>
           </div>
@@ -198,21 +203,39 @@ export function DashboardPage({ user }: { user: User }) {
           <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Patrimonio</p>
-              <p className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl">{euro.format(totals.balance)}</p>
+              <AnimatedCurrency value={totals.balance} className="mt-3 block text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl" />
               <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/[0.065] bg-white/[0.035] px-3 py-1.5 text-xs text-slate-300">
                 {totals.savings >= 0 ? <TrendingUp size={14} className="text-emerald-300" /> : <TrendingDown size={14} className="text-rose-300" />}
                 {totals.savings >= 0 ? `${shortEuro.format(totals.savings)} risparmiati questo mese` : `${shortEuro.format(Math.abs(totals.savings))} oltre le entrate`}
               </div>
               <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">Il patrimonio comprende il saldo iniziale dei conti e tutti i movimenti registrati.</p>
             </div>
-            <div className="relative min-h-[220px] rounded-[24px] border border-white/[0.05] bg-black/10 p-4 sm:p-5">
+            <div className="chart-panel relative min-h-[220px] rounded-[24px] border border-white/[0.05] bg-black/10 p-4 sm:p-5">
               <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-medium text-slate-500">Andamento</p><p className="mt-1 text-sm font-semibold text-slate-200">Ultimi 30 giorni</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-medium text-blue-300">30G</span></div>
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[145px] w-full overflow-visible" aria-label="Andamento del patrimonio">
-                <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#60a5fa" stopOpacity="0.30" /><stop offset="100%" stopColor="#60a5fa" stopOpacity="0" /></linearGradient></defs>
-                {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,.055)" strokeWidth="0.5" />)}
-                <path d={`${trendPath} L 100 100 L 0 100 Z`} fill="url(#area)" />
-                <path d={trendPath} fill="none" stroke="#60a5fa" strokeWidth="1.9" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" className="trend-line" />
-              </svg>
+              <div
+                className="relative cursor-crosshair"
+                onMouseLeave={() => setChartHoverIndex(null)}
+                onMouseMove={event => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+                  setChartHoverIndex(Math.round(ratio * (trend.length - 1)))
+                }}
+              >
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[145px] w-full overflow-visible" aria-label="Andamento del patrimonio">
+                  <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#60a5fa" stopOpacity="0.30" /><stop offset="100%" stopColor="#60a5fa" stopOpacity="0" /></linearGradient></defs>
+                  {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,.055)" strokeWidth="0.5" />)}
+                  <path d={`${trendPath} L 100 100 L 0 100 Z`} fill="url(#area)" />
+                  <path d={trendPath} fill="none" stroke="#60a5fa" strokeWidth="1.9" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" className="trend-line" />
+                  {chartHoverIndex !== null && trend[chartHoverIndex] && <>
+                    <line x1={trend[chartHoverIndex].x} x2={trend[chartHoverIndex].x} y1="9" y2="90" stroke="rgba(147,197,253,.38)" strokeWidth="0.7" strokeDasharray="2 2" />
+                    <circle cx={trend[chartHoverIndex].x} cy={trend[chartHoverIndex].y} r="2.2" fill="#bfdbfe" stroke="#2563eb" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                  </>}
+                </svg>
+                {chartHoverIndex !== null && trend[chartHoverIndex] && <div className="chart-tooltip" style={{ left: `${trend[chartHoverIndex].x}%` }}>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">{new Date(`${trend[chartHoverIndex].key}T12:00:00`).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' })}</p>
+                  <p className="mt-1 text-sm font-semibold text-white">{euro.format(trend[chartHoverIndex].value)}</p>
+                </div>}
+              </div>
               <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.12em] text-slate-700"><span>30 giorni fa</span><span>Oggi</span></div>
             </div>
           </div>
@@ -269,6 +292,32 @@ export function DashboardPage({ user }: { user: User }) {
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
     </div>
   </AppShell>
+}
+
+function AnimatedCurrency({ value, className = '' }: { value: number; className?: string }) {
+  const [displayValue, setDisplayValue] = useState(value)
+  const previousValue = useRef(value)
+
+  useEffect(() => {
+    const start = previousValue.current
+    const difference = value - start
+    const duration = 700
+    const startedAt = performance.now()
+    let frame = 0
+
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setDisplayValue(start + difference * eased)
+      if (progress < 1) frame = requestAnimationFrame(animate)
+      else previousValue.current = value
+    }
+
+    frame = requestAnimationFrame(animate)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+
+  return <span className={className}>{euro.format(displayValue)}</span>
 }
 
 function Insight({ positive, text }: { positive: boolean; text: string }) {
