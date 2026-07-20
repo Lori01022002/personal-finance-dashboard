@@ -473,6 +473,24 @@ export function DashboardPage({ user }: { user: User }) {
     if (!query) return []
     const includes = (...values: Array<string | number | undefined | null>) => values.some(value => String(value ?? '').toLocaleLowerCase('it-IT').includes(query))
 
+    const navigationItems = [
+      { id: 'Panoramica', title: 'Panoramica', subtitle: 'Apri la dashboard principale', keywords: 'home dashboard riepilogo patrimonio' },
+      { id: 'Conti', title: 'Conti', subtitle: 'Gestisci conti e saldi', keywords: 'banche carte saldo account' },
+      { id: 'Movimenti', title: 'Movimenti', subtitle: 'Cerca, filtra e registra entrate e uscite', keywords: 'transazioni spese entrate uscite' },
+      { id: 'Calendario', title: 'Calendario', subtitle: 'Apri il calendario finanziario', keywords: 'date scadenze eventi' },
+      { id: 'Importa', title: 'Importa', subtitle: 'Importa estratti conto CSV, PDF o immagini', keywords: 'csv pdf ocr estratto conto caricamento' },
+      { id: 'Budget', title: 'Budget', subtitle: 'Gestisci i limiti di spesa', keywords: 'limiti categorie spese mensili' },
+      { id: 'Investimenti', title: 'Investimenti', subtitle: 'Apri il portafoglio investimenti', keywords: 'azioni etf crypto portafoglio titoli' },
+      { id: 'Obiettivi', title: 'Obiettivi', subtitle: 'Gestisci gli obiettivi di risparmio', keywords: 'risparmio target traguardi' },
+      { id: 'Statistiche', title: 'Statistiche', subtitle: 'Analizza entrate e spese', keywords: 'grafici analisi andamento report' },
+      { id: 'Impostazioni', title: 'Impostazioni', subtitle: 'Configura le preferenze dell’app', keywords: 'preferenze account notifiche pagina iniziale' },
+      { id: 'Profilo', title: 'Profilo e sicurezza', subtitle: 'Gestisci dati personali e password', keywords: 'utente nome cognome password sicurezza account' },
+    ]
+    const navigationResults: GlobalSearchResult[] = navigationItems
+      .filter(item => includes(item.title, item.subtitle, item.keywords))
+      .slice(0, 5)
+      .map(item => ({ id: item.id, type: 'navigation', title: item.title, subtitle: item.subtitle }))
+
     const movementResults: GlobalSearchResult[] = transactions
       .filter(transaction => {
         const category = transaction.category_id ? categoryMap[transaction.category_id] : undefined
@@ -521,11 +539,12 @@ export function DashboardPage({ user }: { user: User }) {
       .slice(0, 3)
       .map(asset => ({ id: asset.id, type: 'investment', title: asset.name, subtitle: `${asset.symbol || 'Senza ticker'} · ${asset.type.toUpperCase()}`, meta: euro.format(asset.quantity * asset.currentPrice) }))
 
-    return [...movementResults, ...accountResults, ...categoryResults, ...goalResults, ...investmentResults].slice(0, 15)
+    return [...navigationResults, ...movementResults, ...accountResults, ...categoryResults, ...goalResults, ...investmentResults].slice(0, 18)
   }, [search, transactions, accounts, categories, goals, investments, categoryMap, accountMap, accountBalances])
 
   function openGlobalSearchResult(result: GlobalSearchResult) {
     setError('')
+    if (result.type === 'navigation') { setSearch(''); setActive(result.id); return }
     if (result.type === 'transaction') {
       const transaction = transactions.find(item => item.id === result.id)
       setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all')
