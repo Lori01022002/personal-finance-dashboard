@@ -418,7 +418,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.7.0</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v1.7.1</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}, Lorenzo</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -1141,7 +1141,7 @@ function InvestmentsView({ assets, setAssets, notify }: { assets: InvestmentAsse
   return <>
     <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div><p className="section-kicker">Portafoglio</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Investimenti</h1><p className="mt-2 text-sm text-slate-500">Monitora valore, rendimento e composizione del tuo portafoglio.</p></div>
-      <button onClick={() => { setDraft(emptyInvestmentDraft()); setEditorOpen(true) }} className="primary-button !w-auto px-4"><span className="flex items-center gap-2"><Plus size={16} />Aggiungi investimento</span></button>
+      {assets.length > 0 && <button onClick={() => { setDraft(emptyInvestmentDraft()); setEditorOpen(true) }} className="primary-button !w-auto px-4"><span className="flex items-center gap-2"><Plus size={16} />Aggiungi investimento</span></button>}
     </div>
     <div className="grid gap-5 md:grid-cols-3">
       <QuickStat label="Valore portafoglio" value={euro.format(currentValue)} note={`${assets.length} asset`} icon={<TrendingUp size={18} />} tone="accent" />
@@ -1158,7 +1158,12 @@ function InvestmentsView({ assets, setAssets, notify }: { assets: InvestmentAsse
             <div className="sm:text-right"><p className="font-semibold text-white">{euro.format(value)}</p><p className={`mt-1 text-xs font-medium ${assetGain >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{assetGain >= 0 ? '+' : '−'}{euro.format(Math.abs(assetGain))} · {percent >= 0 ? '+' : ''}{percent.toFixed(1)}%</p></div>
             <div className="flex gap-1"><button onClick={() => editAsset(asset)} className="icon-button" title="Modifica"><Pencil size={16} /></button><button onClick={() => deleteAsset(asset.id)} className="icon-button text-rose-300" title="Elimina"><Trash2 size={16} /></button></div>
           </div> })}
-          {!assets.length && <EmptyState title="Nessun investimento" description="Aggiungi il primo asset per iniziare a monitorare il portafoglio." />}
+          {!assets.length && <div className="rounded-[24px] border border-dashed border-white/[0.09] bg-white/[0.018] px-5 py-10 text-center">
+            <div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Plus size={20} /></div>
+            <p className="mt-4 text-sm font-semibold text-white">Nessun investimento</p>
+            <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">Aggiungi il primo asset per iniziare a monitorare il portafoglio.</p>
+            <button onClick={() => { setDraft(emptyInvestmentDraft()); setEditorOpen(true) }} className="primary-button !w-auto mt-5 px-5"><span className="flex items-center gap-2"><Plus size={16} />Aggiungi il primo investimento</span></button>
+          </div>}
         </div>
       </Card>
       <Card className="h-fit rounded-[30px] p-5 sm:p-6">
