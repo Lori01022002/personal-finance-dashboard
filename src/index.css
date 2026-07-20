@@ -10,7 +10,7 @@ button, input, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.75); }
 ::selection { background: rgba(96,165,250,.28); }
-.hero-panel { background: linear-gradient(145deg, rgba(18,31,55,.98), rgba(10,17,31,.96)); }
+.hero-panel { background: linear-gradient(145deg, rgba(18,31,55,.98), rgba(10,17,31,.96)); border-radius: 30px; overflow: hidden; isolation: isolate; contain: paint; clip-path: inset(0 round 30px); -webkit-mask-image: -webkit-radial-gradient(white, black); }
 .section-kicker { font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: rgb(71 85 105); }
 .lane-fill { width: var(--lane-width); transform-origin: left; animation: lane-grow .9s cubic-bezier(.22,1,.36,1) both; }
 .trend-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 1.2s cubic-bezier(.22,1,.36,1) .15s forwards; }
