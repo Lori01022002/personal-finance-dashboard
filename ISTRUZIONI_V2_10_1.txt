@@ -1,0 +1,15 @@
+VELIOR v2.10.1 — AGGIORNAMENTO AUTOMATICO VALUTE
+
+Base: velior-v2.10.0-presenza-pubblica 2.zip (ultimo ZIP funzionante).
+
+Funzione aggiunta:
+- aggiornamento automatico giornaliero dei tassi di cambio;
+- fonte: Frankfurter API, tassi di riferimento istituzionali;
+- nessuna API key necessaria;
+- aggiornamento all'apertura di Velior se l'ultimo controllo risale ad almeno 24 ore prima;
+- pulsante "Aggiorna ora" in Impostazioni > Valute;
+- visualizzazione della data dell'ultimo aggiornamento e della data dei tassi;
+- mantenimento degli ultimi tassi salvati se il dispositivo è offline o il servizio non risponde;
+- possibilità di disattivare l'automatismo e inserire i cambi manualmente.
+
+Non sono state aggiunte nuove tabelle Supabase né variabili d'ambiente.
