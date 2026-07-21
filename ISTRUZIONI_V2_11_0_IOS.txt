@@ -1,0 +1,24 @@
+VELIOR v2.11.0 — BASE iOS / TESTFLIGHT
+
+COSA È STATO AGGIUNTO
+- Capacitor 8 e progetto iOS nativo.
+- Apertura diretta dell'app su /app (la landing resta solo sul sito web).
+- Gestione Status Bar, tastiera, splash screen e safe area iPhone.
+- Comandi npm per sincronizzare e aprire Xcode.
+
+PRIMA APERTURA SU MAC
+1. Installa Xcode 26 o successivo dall'App Store.
+2. Apri Terminale nella cartella del progetto.
+3. Esegui: npm install
+4. Esegui: npm run ios:sync
+5. Esegui: npm run ios:open
+
+IN XCODE
+- Seleziona il progetto App.
+- Signing & Capabilities > scegli il tuo Team Apple Developer.
+- Controlla Bundle Identifier: app.velior.ios
+- Seleziona un iPhone o simulatore e premi Run.
+
+IMPORTANTE
+Le icone iOS e lo splash usano ancora le risorse provvisorie generate da Capacitor.
+Nel prossimo passaggio vanno sostituite con il logo definitivo Velior e va configurato il deep link Supabase.
