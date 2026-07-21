@@ -1,0 +1,13 @@
+VELIOR v2.10.13 — TRASPARENZA PRIVACY IMPORTAZIONE
+
+Base: v2.10.12 parser UniCredit.
+
+Modifiche:
+- aggiunto un riquadro "Privacy del documento" nella pagina Importa;
+- chiarito che il file originale non viene archiviato da Velior;
+- chiarito che vengono salvati solo i movimenti selezionati;
+- aggiunta una nota sotto il pulsante di importazione;
+- aggiunta alla Privacy Policy la sezione "Elaborazione degli estratti conto".
+
+Nessuna modifica al parser, a Supabase, alle valute o alla configurazione Vercel.
+Build di produzione verificata con successo.
