@@ -78,22 +78,22 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: { initial
         <p className="mb-2 text-sm text-blue-300">Personal Finance OS</p>
         <h1 className="text-3xl font-semibold">{title}</h1>
         <p className="mt-2 text-slate-400">{subtitle}</p>
-        <div className="mt-6 space-y-4">
+        <form className="mt-6 space-y-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
           {mode === 'signup' && <>
             <div className="grid grid-cols-2 gap-3">
-              <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Nome" value={firstName} onChange={e => setFirstName(e.target.value)} />
-              <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Cognome" value={lastName} onChange={e => setLastName(e.target.value)} />
+              <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="given-name" name="given-name" autoComplete="given-name" placeholder="Nome" value={firstName} onChange={e => setFirstName(e.target.value)} />
+              <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="family-name" name="family-name" autoComplete="family-name" placeholder="Cognome" value={lastName} onChange={e => setLastName(e.target.value)} />
             </div>
-            <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="number" min="1900" max={new Date().getFullYear()} placeholder="Anno di nascita" value={birthYear} onChange={e => setBirthYear(e.target.value)} />
+            <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="birth-year" name="birth-year" autoComplete="bday-year" type="number" min="1900" max={new Date().getFullYear()} placeholder="Anno di nascita" value={birthYear} onChange={e => setBirthYear(e.target.value)} />
           </>}
-          {mode !== 'reset' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />}
-          {mode !== 'forgot' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="password" placeholder={mode === 'reset' ? 'Nuova password' : 'Password'} value={password} onChange={e => setPassword(e.target.value)} />}
-          {(mode === 'signup' || mode === 'reset') && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="password" placeholder="Conferma password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />}
-          <button onClick={submit} disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
+          {mode !== 'reset' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="email" name="username" autoComplete="username" inputMode="email" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />}
+          {mode !== 'forgot' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} type="password" placeholder={mode === 'reset' ? 'Nuova password' : 'Password'} value={password} onChange={e => setPassword(e.target.value)} />}
+          {(mode === 'signup' || mode === 'reset') && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" id="confirm-password" name="confirm-password" autoComplete="new-password" type="password" placeholder="Conferma password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />}
+          <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
             {loading ? 'Attendi…' : mode === 'login' ? 'Accedi' : mode === 'signup' ? 'Registrati' : mode === 'forgot' ? 'Invia link di recupero' : 'Aggiorna password'}
           </button>
           {message && <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">{message}</p>}
-        </div>
+        </form>
         {mode === 'login' && <button className="mt-4 block text-sm text-blue-300 hover:text-blue-200" onClick={() => { setMode('forgot'); setMessage('') }}>Password dimenticata?</button>}
         {mode !== 'reset' && <button className="mt-5 text-sm text-slate-300 underline" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage('') }}>
           {mode === 'login' ? 'Non hai un account? Registrati' : 'Torna all’accesso'}

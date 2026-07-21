@@ -1,0 +1,9 @@
+Finance OS v2.7.5
+
+- Migliorato il riconoscimento del form di accesso da parte di Safari e Password di Apple.
+- Il campo email usa autocomplete=username.
+- Il campo password di accesso usa autocomplete=current-password.
+- Registrazione e reset usano autocomplete=new-password.
+- Invio del form supportato anche con il tasto Invio.
+
+Nessuna nuova migration Supabase richiesta.
