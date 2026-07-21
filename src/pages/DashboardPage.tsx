@@ -181,8 +181,12 @@ export function DashboardPage({ user }: { user: User }) {
       updates.push({ id: rule.id, next_run_date: due, is_active: rule.end_date ? due <= rule.end_date : true })
     }
     if (inserts.length) {
-      const { error: insertError } = await supabase.from('transactions').insert(inserts)
-      if (!insertError) setTransactions(current => [...inserts.map((row, index) => ({ ...row, id: `generated-${Date.now()}-${index}`, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as Transaction)), ...current])
+      const { data: insertedRows, error: insertError } = await supabase.from('transactions').insert(inserts).select('*')
+      if (insertError) {
+        setError(insertError.message)
+      } else if (insertedRows?.length) {
+        setTransactions(current => [...(insertedRows as Transaction[]), ...current])
+      }
     }
     for (const update of updates) await supabase.from('recurring_transactions').update({ next_run_date: update.next_run_date, is_active: update.is_active }).eq('id', update.id)
     return rules.map(rule => {

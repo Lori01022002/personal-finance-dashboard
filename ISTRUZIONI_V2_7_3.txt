@@ -1,0 +1,8 @@
+FINANCE OS v2.7.3
+
+Correzioni:
+- eliminati gli ID temporanei non validi per i movimenti ricorrenti materializzati; ora Supabase restituisce e usa UUID reali;
+- corretto il banner rosso "invalid input syntax for type uuid";
+- aumentato il contrasto della schermata di accesso anche quando il tema chiaro è attivo.
+
+Non sono necessarie nuove migration Supabase.

@@ -73,8 +73,8 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: { initial
       : 'I dati vengono sincronizzati in modo sicuro tramite Supabase.'
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#070b16] p-6 text-slate-100">
-      <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-7 shadow-2xl">
+    <main className="auth-screen grid min-h-screen place-items-center bg-[#070b16] p-6 text-slate-100">
+      <div className="auth-card w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-7 shadow-2xl">
         <p className="mb-2 text-sm text-blue-300">Personal Finance OS</p>
         <h1 className="text-3xl font-semibold">{title}</h1>
         <p className="mt-2 text-slate-400">{subtitle}</p>
