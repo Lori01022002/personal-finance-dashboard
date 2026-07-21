@@ -18,6 +18,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -47,6 +48,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
     event.preventDefault()
     setMessage('')
 
+    if (!acceptedTerms) return setMessage('Per registrarti devi accettare i Termini di utilizzo e dichiarare di aver letto la Privacy Policy.')
     if (password.length < 8) return setMessage('La password deve contenere almeno 8 caratteri.')
     if (password !== confirmPassword) return setMessage('Le password non coincidono.')
 
@@ -59,6 +61,8 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           birth_year: birthYear ? Number(birthYear) : null,
+          accepted_terms_at: new Date().toISOString(),
+          privacy_acknowledged_at: new Date().toISOString(),
         },
       },
     })
@@ -163,6 +167,10 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
             <input className={inputClass} id="signup-email" name="email" autoComplete="email" inputMode="email" type="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
             <input className={inputClass} id="signup-new-password" name="new-password" autoComplete="new-password" type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             <input className={inputClass} id="signup-confirm-password" name="confirm-password" autoComplete="new-password" type="password" placeholder="Conferma password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+            <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-sm leading-5 text-slate-300">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-blue-400" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required />
+              <span>Accetto i <a href="/terms" target="_blank" rel="noreferrer" className="text-blue-300 underline">Termini di utilizzo</a> e dichiaro di aver letto l’<a href="/privacy" target="_blank" rel="noreferrer" className="text-blue-300 underline">Informativa sulla privacy</a>.</span>
+            </label>
             <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
               {loading ? 'Attendi…' : 'Registrati'}
             </button>

@@ -1,0 +1,18 @@
+VELIOR v2.9.0 - PREPARAZIONE APP STORE (FASE 1)
+
+1. Apri Supabase > SQL Editor.
+2. Esegui il file: supabase/app_store_phase1_v2_9_0.sql
+3. Pubblica il progetto aggiornato su Vercel.
+4. Prova una nuova registrazione e verifica la casella Privacy/Termini.
+5. Prova Profilo e sicurezza > Elimina account con un account di test.
+
+NOVITA
+- consenso obbligatorio Privacy e Termini in registrazione
+- salvataggio della data dei consensi
+- pagine pubbliche /privacy, /terms e /support
+- disclaimer finanziario
+- versione app visibile
+- cancellazione completa account e dati tramite funzione Supabase protetta
+
+ATTENZIONE
+I testi legali e gli indirizzi support@velior.app / privacy@velior.app sono provvisori e vanno sostituiti prima della pubblicazione.
