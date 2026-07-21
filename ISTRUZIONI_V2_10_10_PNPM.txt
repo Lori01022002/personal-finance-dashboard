@@ -1,0 +1,20 @@
+VELIOR v2.10.10 - PASSAGGIO DA NPM A PNPM PER VERCEL
+
+Questa versione parte dalla v2.10.9 e conserva tutte le funzioni presenti.
+
+Modifiche tecniche:
+- eliminato package-lock.json, che obbligava Vercel a usare npm;
+- aggiunto packageManager "pnpm@10.14.0" in package.json;
+- aggiunto engines.pnpm "10.x";
+- installazione Vercel: corepack enable && pnpm install --no-frozen-lockfile;
+- build Vercel: pnpm run build.
+
+Caricamento:
+1. Sostituire su GitHub tutti i file del progetto con il contenuto di questa cartella.
+2. Verificare che package-lock.json NON sia presente nel repository.
+3. Effettuare il commit.
+4. Vercel avvierà automaticamente un nuovo deployment.
+
+Nel log corretto deve comparire "pnpm install" e non "npm ci".
+Se compare ancora npm ci, controllare in Vercel > Settings > Build and Deployment che l'Install Command del pannello non abbia un override impostato su npm ci. Disattivare l'override oppure impostarlo su:
+corepack enable && pnpm install --no-frozen-lockfile

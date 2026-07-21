@@ -1,7 +1,7 @@
 {
   "name": "velior",
   "private": true,
-  "version": "2.10.9",
+  "version": "2.10.10",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,6 +29,8 @@
     "vite": "^6.0.5"
   },
   "engines": {
-    "node": "22.x"
-  }
+    "node": "22.x",
+    "pnpm": "10.x"
+  },
+  "packageManager": "pnpm@10.14.0"
 }
