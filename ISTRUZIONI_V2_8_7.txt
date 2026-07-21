@@ -1,0 +1,15 @@
+VELIOR v2.8.7 — SUPPORTO MULTIVALUTA
+
+1. Prima del deploy apri Supabase > SQL Editor.
+2. Esegui il file supabase/multicurrency_v2_8_7.sql.
+3. Pubblica quindi questa versione su Vercel.
+
+Novità:
+- valuta selezionabile per ogni conto;
+- valuta modificabile per ogni movimento;
+- importi dei conti mostrati nella valuta originale;
+- valuta principale configurabile in Impostazioni;
+- tassi di cambio manuali salvati per utente sul dispositivo;
+- dashboard e patrimonio convertiti nella valuta principale.
+
+I dati esistenti vengono mantenuti e associati automaticamente alla valuta del relativo conto.

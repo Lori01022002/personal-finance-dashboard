@@ -18,8 +18,12 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = pdfWorker
 
-const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })
-const shortEuro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+const supportedCurrencies = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'CAD', 'JPY'] as const
+type CurrencyCode = typeof supportedCurrencies[number]
+const currencyLabels: Record<CurrencyCode, string> = { EUR: 'Euro', USD: 'Dollaro USA', GBP: 'Sterlina', CHF: 'Franco svizzero', AUD: 'Dollaro australiano', CAD: 'Dollaro canadese', JPY: 'Yen giapponese' }
+const formatMoney = (value: number, currency: string = 'EUR', compact = false) => new Intl.NumberFormat('it-IT', { style: 'currency', currency, maximumFractionDigits: compact ? 0 : currency === 'JPY' ? 0 : 2 }).format(value)
+const euro = { format: (value: number) => formatMoney(value, 'EUR') }
+const shortEuro = { format: (value: number) => formatMoney(value, 'EUR', true) }
 const dateFormatter = new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -36,8 +40,8 @@ const accountTypeLabels: Record<AccountType, string> = {
 
 type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type RecurrenceFrequency = 'none' | 'weekly' | 'monthly' | 'yearly'
-type TxDraft = { id?: string; account_id: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string; recurrence: RecurrenceFrequency; recurrence_end: string }
-type RecurringTransaction = { id: string; user_id: string; account_id: string; category_id: string | null; kind: TransactionKind; amount: number; description: string | null; frequency: Exclude<RecurrenceFrequency, 'none'>; start_date: string; next_run_date: string; end_date: string | null; is_active: boolean; created_at: string; updated_at: string }
+type TxDraft = { id?: string; account_id: string; currency: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string; recurrence: RecurrenceFrequency; recurrence_end: string }
+type RecurringTransaction = { id: string; user_id: string; account_id: string; category_id: string | null; currency?: string; kind: TransactionKind; amount: number; description: string | null; frequency: Exclude<RecurrenceFrequency, 'none'>; start_date: string; next_run_date: string; end_date: string | null; is_active: boolean; created_at: string; updated_at: string }
 type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'upcoming' | 'accounts' | 'recent'
 type DashboardWidgetSize = 'half' | 'full'
 type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
@@ -49,7 +53,7 @@ type InvestmentAsset = { id: string; name: string; symbol: string; type: 'stock'
 type InvestmentDraft = { id?: string; name: string; symbol: string; type: InvestmentAsset['type']; quantity: string; averagePrice: string; currentPrice: string }
 type UserProfile = { first_name: string; last_name: string; birth_year: string }
 type AppTheme = 'dark' | 'light' | 'system'
-type AppPreferences = { startPage: 'Panoramica' | 'Conti' | 'Movimenti'; showNotifications: boolean; theme: AppTheme }
+type AppPreferences = { startPage: 'Panoramica' | 'Conti' | 'Movimenti'; showNotifications: boolean; theme: AppTheme; baseCurrency: CurrencyCode; exchangeRates: Record<string, number> }
 
 const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; description: string }[] = [
   { id: 'feed', label: 'Finance Feed', description: 'Una lettura immediata e narrativa di ciò che sta succedendo ai tuoi soldi.' },
@@ -68,7 +72,7 @@ const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id
 const resizableWidgets: DashboardWidgetId[] = ['goals', 'metrics', 'lanes', 'insights', 'upcoming', 'accounts', 'recent']
 const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', goals: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', upcoming: 'full', accounts: 'full', recent: 'full' }
 const legacyDashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
-const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today(), recurrence: 'none', recurrence_end: '' })
+const emptyDraft = (): TxDraft => ({ account_id: '', currency: 'EUR', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today(), recurrence: 'none', recurrence_end: '' })
 const emptyGoalDraft = (): GoalDraft => ({ name: '', emoji: '🎯', target: '', saved: '' })
 const emptyInvestmentDraft = (): InvestmentDraft => ({ name: '', symbol: '', type: 'etf', quantity: '', averagePrice: '', currentPrice: '' })
 const emptyCategoryDraft = (): CategoryDraft => ({ name: '', kind: 'expense', icon: '🏷️', color: '#60a5fa' })
@@ -94,8 +98,8 @@ export function DashboardPage({ user }: { user: User }) {
   const [preferences, setPreferences] = useState<AppPreferences>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(`finance-os-app-preferences-${user.id}`) || '{}') as Partial<AppPreferences>
-      return { startPage: stored.startPage || 'Panoramica', showNotifications: stored.showNotifications ?? true, theme: stored.theme || 'dark' }
-    } catch { return { startPage: 'Panoramica', showNotifications: true, theme: 'dark' } }
+      return { startPage: stored.startPage || 'Panoramica', showNotifications: stored.showNotifications ?? true, theme: stored.theme || 'dark', baseCurrency: stored.baseCurrency || 'EUR', exchangeRates: { EUR: 1, USD: 0.92, GBP: 1.18, CHF: 1.04, AUD: 0.56, CAD: 0.67, JPY: 0.0058, ...(stored.exchangeRates || {}) } }
+    } catch { return { startPage: 'Panoramica', showNotifications: true, theme: 'dark', baseCurrency: 'EUR', exchangeRates: { EUR: 1, USD: 0.92, GBP: 1.18, CHF: 1.04, AUD: 0.56, CAD: 0.67, JPY: 0.0058 } } }
   })
   const notificationReadStorageKey = `finance-os-read-notifications-${user.id}`
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>(() => {
@@ -116,6 +120,7 @@ export function DashboardPage({ user }: { user: User }) {
   const [accountName, setAccountName] = useState('')
   const [accountType, setAccountType] = useState<AccountType>('bank')
   const [openingBalance, setOpeningBalance] = useState('')
+  const [accountCurrency, setAccountCurrency] = useState<CurrencyCode>('EUR')
   const [draft, setDraft] = useState<TxDraft>(emptyDraft())
   const [editing, setEditing] = useState<TxDraft | null>(null)
   const [error, setError] = useState('')
@@ -438,17 +443,17 @@ export function DashboardPage({ user }: { user: User }) {
     const opening = Number(openingBalance.replace(',', '.') || 0)
     if (!accountName.trim() || !Number.isFinite(opening)) return setError('Inserisci nome e saldo iniziale validi.')
     setSaving(true)
-    const { error: insertError } = await supabase.from('accounts').insert({ user_id: user.id, name: accountName.trim(), type: accountType, opening_balance: opening })
+    const { error: insertError } = await supabase.from('accounts').insert({ user_id: user.id, name: accountName.trim(), type: accountType, currency: accountCurrency, opening_balance: opening })
     setSaving(false)
     if (insertError) setError(insertError.message)
-    else { setAccountName(''); setOpeningBalance(''); notify('Conto creato'); await load() }
+    else { setAccountName(''); setOpeningBalance(''); setAccountCurrency('EUR'); notify('Conto creato'); await load() }
   }
 
 
-  async function updateAccount(id: string, values: { name: string; type: AccountType; openingBalance: number }) {
+  async function updateAccount(id: string, values: { name: string; type: AccountType; currency: string; openingBalance: number }) {
     if (!values.name.trim() || !Number.isFinite(values.openingBalance)) return setError('Inserisci nome e saldo iniziale validi.')
     setSaving(true)
-    const { error: updateError } = await supabase.from('accounts').update({ name: values.name.trim(), type: values.type, opening_balance: values.openingBalance }).eq('id', id)
+    const { error: updateError } = await supabase.from('accounts').update({ name: values.name.trim(), type: values.type, currency: values.currency, opening_balance: values.openingBalance }).eq('id', id)
     setSaving(false)
     if (updateError) setError(updateError.message)
     else { setError(''); notify('Conto aggiornato'); await load() }
@@ -469,12 +474,12 @@ export function DashboardPage({ user }: { user: User }) {
     const amount = Number(source.amount.replace(',', '.'))
     if (!source.account_id || !Number.isFinite(amount) || amount <= 0 || !source.transaction_date) return setError('Inserisci conto, importo e data validi.')
     setSaving(true)
-    const payload = { account_id: source.account_id, kind: source.kind, amount, category_id: source.category_id || null, description: source.description.trim() || null, transaction_date: source.transaction_date }
+    const payload = { account_id: source.account_id, currency: source.currency || accountMap[source.account_id]?.currency || 'EUR', kind: source.kind, amount, category_id: source.category_id || null, description: source.description.trim() || null, transaction_date: source.transaction_date }
     let result: { error: { message: string } | null }
     if (!source.id && source.recurrence !== 'none') {
       const { error: recurringError } = await supabase.from('recurring_transactions').insert({
         user_id: user.id, account_id: source.account_id, category_id: source.category_id || null, kind: source.kind,
-        amount, description: source.description.trim() || null, frequency: source.recurrence, start_date: source.transaction_date,
+        amount, currency: source.currency || accountMap[source.account_id]?.currency || 'EUR', description: source.description.trim() || null, frequency: source.recurrence, start_date: source.transaction_date,
         next_run_date: source.transaction_date, end_date: source.recurrence_end || null, is_active: true,
       })
       result = { error: recurringError }
@@ -526,6 +531,7 @@ export function DashboardPage({ user }: { user: User }) {
       amount: Math.abs(row.amount),
       description: row.description.trim() || null,
       transaction_date: row.date,
+      currency: accountMap[accountId]?.currency || 'EUR',
     }))
     const { error: importError } = await supabase.from('transactions').insert(payload)
     setSaving(false)
@@ -537,15 +543,18 @@ export function DashboardPage({ user }: { user: User }) {
   const categoryMap = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c])), [categories])
   const currentMonth = new Date().toISOString().slice(0, 7)
   const monthTransactions = useMemo(() => transactions.filter(t => t.transaction_date.startsWith(currentMonth)), [transactions, currentMonth])
+  const toBase = (amount: number, currency?: string) => amount * (preferences.exchangeRates[currency || 'EUR'] || 1) / (preferences.exchangeRates[preferences.baseCurrency] || 1)
+  const transactionCurrency = (transaction: Transaction | RecurringTransaction) => transaction.currency || accountMap[transaction.account_id]?.currency || 'EUR'
+  const baseMoney = (value: number, compact = false) => formatMoney(value, preferences.baseCurrency, compact)
 
   const totals = useMemo(() => {
-    const income = monthTransactions.filter(t => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0)
-    const expense = monthTransactions.filter(t => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-    const allIncome = transactions.filter(t => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0)
-    const allExpense = transactions.filter(t => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-    const opening = accounts.reduce((s, a) => s + Number(a.opening_balance), 0)
+    const income = monthTransactions.filter(t => t.kind === 'income').reduce((s, t) => s + toBase(Number(t.amount), transactionCurrency(t)), 0)
+    const expense = monthTransactions.filter(t => t.kind === 'expense').reduce((s, t) => s + toBase(Number(t.amount), transactionCurrency(t)), 0)
+    const allIncome = transactions.filter(t => t.kind === 'income').reduce((s, t) => s + toBase(Number(t.amount), transactionCurrency(t)), 0)
+    const allExpense = transactions.filter(t => t.kind === 'expense').reduce((s, t) => s + toBase(Number(t.amount), transactionCurrency(t)), 0)
+    const opening = accounts.reduce((s, a) => s + toBase(Number(a.opening_balance), a.currency), 0)
     return { income, expense, balance: opening + allIncome - allExpense, savings: income - expense, savingsRate: income > 0 ? ((income - expense) / income) * 100 : 0 }
-  }, [accounts, transactions, monthTransactions])
+  }, [accounts, transactions, monthTransactions, preferences.baseCurrency, preferences.exchangeRates])
 
   const accountBalances = useMemo(() => accounts.map(account => ({
     ...account,
@@ -553,7 +562,7 @@ export function DashboardPage({ user }: { user: User }) {
   })), [accounts, transactions])
 
   const upcomingOccurrences = useMemo(() => projectRecurringBetween(recurringTransactions, today(), addDays(today(), upcomingHorizon)), [recurringTransactions, upcomingHorizon])
-  const projectedBalance = useMemo(() => totals.balance + upcomingOccurrences.reduce((sum, item) => sum + (item.kind === 'income' ? Number(item.amount) : -Number(item.amount)), 0), [totals.balance, upcomingOccurrences])
+  const projectedBalance = useMemo(() => totals.balance + upcomingOccurrences.reduce((sum, item) => sum + (item.kind === 'income' ? toBase(Number(item.amount), transactionCurrency(item)) : -toBase(Number(item.amount), transactionCurrency(item))), 0), [totals.balance, upcomingOccurrences, preferences.baseCurrency, preferences.exchangeRates])
 
   const notifications = useMemo<FinanceNotification[]>(() => {
     const items: FinanceNotification[] = []
@@ -585,8 +594,8 @@ export function DashboardPage({ user }: { user: User }) {
       items.push({ id: `recurring-due-${occurrence.id}`, type: 'info', title: `${when}: ${occurrence.description?.replace(' · previsto', '') || 'Movimento ricorrente'}`, message: `${occurrence.kind === 'income' ? 'Entrata prevista' : 'Uscita prevista'} di ${euro.format(Number(occurrence.amount))}.`, destination: 'Calendario' })
     }
     const negativeAccounts = accountBalances.filter(account => account.computedBalance < 0)
-    for (const account of negativeAccounts) items.push({ id: `negative-account-${account.id}`, type: 'account', title: `${account.name} è in negativo`, message: `Il saldo disponibile è ${euro.format(account.computedBalance)}.`, destination: 'Conti' })
-    if (!items.length && transactions.length > 0) items.push({ id: `monthly-summary-${currentMonth}`, type: 'info', title: 'Situazione aggiornata', message: `Questo mese hai registrato ${monthTransactions.length} movimenti. Saldo mensile: ${euro.format(totals.savings)}.`, destination: 'Panoramica' })
+    for (const account of negativeAccounts) items.push({ id: `negative-account-${account.id}`, type: 'account', title: `${account.name} è in negativo`, message: `Il saldo disponibile è ${formatMoney(account.computedBalance, account.currency)}.`, destination: 'Conti' })
+    if (!items.length && transactions.length > 0) items.push({ id: `monthly-summary-${currentMonth}`, type: 'info', title: 'Situazione aggiornata', message: `Questo mese hai registrato ${monthTransactions.length} movimenti. Saldo mensile: ${baseMoney(totals.savings)}.`, destination: 'Panoramica' })
     return items.slice(0, 12)
   }, [monthTransactions, budgets, categoryMap, goals, accountBalances, transactions.length, currentMonth, totals.savings, recurringTransactions])
 
@@ -832,7 +841,7 @@ export function DashboardPage({ user }: { user: User }) {
               <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-2xl">
                   <p className="section-kicker flex items-center gap-2"><Sparkles size={13} className="text-blue-300" />Finance Feed</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">{totals.savings >= 0 ? `Questo mese hai tenuto da parte ${shortEuro.format(totals.savings)}.` : `Questo mese stai spendendo ${shortEuro.format(Math.abs(totals.savings))} oltre le entrate.`}</h2>
+                  <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">{totals.savings >= 0 ? `Questo mese hai tenuto da parte ${baseMoney(totals.savings)}.` : `Questo mese stai spendendo ${shortEuro.format(Math.abs(totals.savings))} oltre le entrate.`}</h2>
                   <p className="mt-3 text-sm leading-6 text-slate-400">{financeStory.expenseChange === null ? 'Servono i dati del mese precedente per creare un confronto preciso.' : financeStory.expenseChange <= 0 ? `Hai speso il ${Math.abs(Math.round(financeStory.expenseChange))}% in meno rispetto allo stesso periodo del mese scorso.` : `Hai speso il ${Math.round(financeStory.expenseChange)}% in più rispetto allo stesso periodo del mese scorso.`}</p>
                 </div>
                 <div className={`rounded-2xl border px-4 py-3 ${financeStory.projectedSavings >= 0 ? 'border-emerald-300/15 bg-emerald-400/[0.07]' : 'border-rose-300/15 bg-rose-400/[0.07]'}`}>
@@ -841,8 +850,8 @@ export function DashboardPage({ user }: { user: User }) {
                 </div>
               </div>
               <div className="mt-6 grid gap-3 md:grid-cols-3">
-                <StoryCard icon={<Utensils size={17} />} label="Categoria principale" value={financeStory.topCategory ? `${financeStory.topCategory.icon} ${financeStory.topCategory.name}` : 'Nessun dato'} detail={financeStory.topCategory ? shortEuro.format(financeStory.topCategory.amount) : 'Registra un’uscita'} />
-                <StoryCard icon={<Gauge size={17} />} label="Giorno più costoso" value={financeStory.expensiveDay?.name || 'Nessun dato'} detail={financeStory.expensiveDay ? shortEuro.format(financeStory.expensiveDay.amount) : 'Ancora nessuna spesa'} />
+                <StoryCard icon={<Utensils size={17} />} label="Categoria principale" value={financeStory.topCategory ? `${financeStory.topCategory.icon} ${financeStory.topCategory.name}` : 'Nessun dato'} detail={financeStory.topCategory ? baseMoney(financeStory.topCategory.amount) : 'Registra un’uscita'} />
+                <StoryCard icon={<Gauge size={17} />} label="Giorno più costoso" value={financeStory.expensiveDay?.name || 'Nessun dato'} detail={financeStory.expensiveDay ? baseMoney(financeStory.expensiveDay.amount) : 'Ancora nessuna spesa'} />
                 <StoryCard icon={<Lightbulb size={17} />} label="Lettura rapida" value={totals.savingsRate >= 20 ? 'Ritmo solido' : totals.savingsRate >= 0 ? 'Margine ridotto' : 'Da riequilibrare'} detail={totals.income > 0 ? `${Math.round(totals.savingsRate)}% di risparmio` : 'Aggiungi un’entrata'} />
               </div>
             </Card></WidgetFrame>
@@ -872,10 +881,10 @@ export function DashboardPage({ user }: { user: User }) {
               <div className="relative grid gap-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Patrimonio</p>
-                  <p className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl">{euro.format(totals.balance)}</p>
+                  <p className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-white sm:text-5xl xl:text-6xl">{baseMoney(totals.balance)}</p>
                   <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/[0.065] bg-white/[0.035] px-3 py-1.5 text-xs text-slate-300">
                     {totals.savings >= 0 ? <TrendingUp size={14} className="text-emerald-300" /> : <TrendingDown size={14} className="text-rose-300" />}
-                    {totals.savings >= 0 ? `${shortEuro.format(totals.savings)} risparmiati questo mese` : `${shortEuro.format(Math.abs(totals.savings))} oltre le entrate`}
+                    {totals.savings >= 0 ? `${baseMoney(totals.savings)} risparmiati questo mese` : `${shortEuro.format(Math.abs(totals.savings))} oltre le entrate`}
                   </div>
                   <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">Il patrimonio comprende il saldo iniziale dei conti e tutti i movimenti registrati.</p>
                 </div>
@@ -893,16 +902,16 @@ export function DashboardPage({ user }: { user: User }) {
             </section></WidgetFrame>
 
             if (widgetId === 'summary') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <QuickStat label="Entrate" value={shortEuro.format(totals.income)} note="Nel mese corrente" icon={<ArrowDownLeft size={18} />} tone="positive" />
-              <QuickStat label="Uscite" value={shortEuro.format(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
-              <QuickStat label="Risparmio" value={shortEuro.format(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
+              <QuickStat label="Entrate" value={baseMoney(totals.income)} note="Nel mese corrente" icon={<ArrowDownLeft size={18} />} tone="positive" />
+              <QuickStat label="Uscite" value={baseMoney(totals.expense)} note="Nel mese corrente" icon={<ArrowUpRight size={18} />} tone="negative" />
+              <QuickStat label="Risparmio" value={baseMoney(totals.savings)} note={`${Math.round(totals.savingsRate)}% delle entrate`} icon={<TrendingUp size={18} />} tone={totals.savings >= 0 ? 'positive' : 'negative'} />
               <QuickStat label="Conti" value={String(accounts.length)} note="Disponibilità collegate" icon={<WalletCards size={18} />} tone="accent" />
             </div></WidgetFrame>
 
             if (widgetId === 'metrics') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <QuickStat label="Cash flow" value={`${financeStory.sevenDayCashFlow >= 0 ? '+' : '-'}${shortEuro.format(Math.abs(financeStory.sevenDayCashFlow))}`} note="Ultimi 7 giorni" icon={<PiggyBank size={18} />} tone={financeStory.sevenDayCashFlow >= 0 ? 'positive' : 'negative'} />
-              <QuickStat label="Spesa media" value={`${shortEuro.format(financeStory.averageDailyExpense)}/g`} note="Nel mese corrente" icon={<Gauge size={18} />} tone="accent" />
-              <QuickStat label="Giorno più costoso" value={financeStory.expensiveDay?.name || '—'} note={financeStory.expensiveDay ? shortEuro.format(financeStory.expensiveDay.amount) : 'Nessuna uscita'} icon={<CalendarDays size={18} />} tone="negative" />
+              <QuickStat label="Spesa media" value={`${baseMoney(financeStory.averageDailyExpense)}/g`} note="Nel mese corrente" icon={<Gauge size={18} />} tone="accent" />
+              <QuickStat label="Giorno più costoso" value={financeStory.expensiveDay?.name || '—'} note={financeStory.expensiveDay ? baseMoney(financeStory.expensiveDay.amount) : 'Nessuna uscita'} icon={<CalendarDays size={18} />} tone="negative" />
               <QuickStat label="Ultima entrata" value={financeStory.lastIncome ? `+${shortEuro.format(Number(financeStory.lastIncome.amount))}` : '—'} note={financeStory.lastIncome?.description || 'Nessuna entrata'} icon={<ArrowDownLeft size={18} />} tone="positive" />
             </div></WidgetFrame>
 
@@ -917,7 +926,7 @@ export function DashboardPage({ user }: { user: User }) {
               <p className="section-kicker">Le tue finanze</p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">In sintesi</h2>
               <div className="mt-5 grid gap-3 lg:grid-cols-3">
-                <Insight positive={totals.savings >= 0} text={totals.income === 0 ? 'Non risultano ancora entrate nel mese corrente.' : totals.savings >= 0 ? `Hai mantenuto ${shortEuro.format(totals.savings)} delle entrate di questo mese.` : `Le uscite superano le entrate di ${shortEuro.format(Math.abs(totals.savings))}.`} />
+                <Insight positive={totals.savings >= 0} text={totals.income === 0 ? 'Non risultano ancora entrate nel mese corrente.' : totals.savings >= 0 ? `Hai mantenuto ${baseMoney(totals.savings)} delle entrate di questo mese.` : `Le uscite superano le entrate di ${shortEuro.format(Math.abs(totals.savings))}.`} />
                 <Insight positive={accounts.length > 0} text={accounts.length > 0 ? `Hai ${accounts.length} ${accounts.length === 1 ? 'conto collegato' : 'conti collegati'} alla panoramica.` : 'Aggiungi un conto per iniziare a calcolare il patrimonio.'} />
                 <Insight positive={totals.savingsRate >= 20} text={totals.income > 0 ? `Il tasso di risparmio del mese è ${Math.round(totals.savingsRate)}%.` : 'Il tasso di risparmio apparirà dopo la prima entrata.'} />
               </div>
@@ -925,7 +934,7 @@ export function DashboardPage({ user }: { user: User }) {
 
             if (widgetId === 'upcoming') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[28px] p-5 sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="section-kicker">Pianificazione</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Prossime scadenze</h2><p className="mt-2 text-sm text-slate-500">{upcomingOccurrences.length ? `${upcomingOccurrences.length} ${upcomingOccurrences.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi ${upcomingHorizon} giorni` : `Nessuna scadenza nei prossimi ${upcomingHorizon} giorni`}</p></div><div className="flex items-center gap-2"><select className="filter-field !w-auto" value={upcomingHorizon} onChange={event => setUpcomingHorizon(Number(event.target.value) as 7 | 15 | 30 | 90)} aria-label="Orizzonte prossime scadenze"><option value={7}>7 giorni</option><option value={15}>15 giorni</option><option value={30}>30 giorni</option><option value={90}>90 giorni</option></select><button onClick={() => setActive('Calendario')} className="flex items-center gap-1 text-xs font-medium text-blue-300">Calendario <ChevronRight size={15} /></button></div></div>
-              <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]"><div className="space-y-2">{upcomingOccurrences.slice(0, 7).map(item => { const days = daysBetween(today(), item.transaction_date); const label = days === 0 ? 'Oggi' : days === 1 ? 'Domani' : dateFormatter.format(new Date(`${item.transaction_date}T12:00:00`)); return <button key={item.id} onClick={() => { setCalendarMonth(new Date(`${item.transaction_date.slice(0, 7)}-01T12:00:00`)); setSelectedCalendarDate(item.transaction_date); setActive('Calendario') }} className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.055] bg-white/[0.022] p-3 text-left transition hover:border-blue-300/20 hover:bg-blue-400/[0.055]"><div className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${days <= 1 ? 'bg-amber-400/10 text-amber-300' : item.kind === 'income' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-blue-400/10 text-blue-300'}`}><CalendarDays size={17} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{item.description?.replace(' · previsto', '') || 'Movimento ricorrente'}</p><p className="mt-1 truncate text-xs text-slate-600">{label} · {accountMap[item.account_id]?.name || 'Conto'} · previsto</p></div><p className={`shrink-0 text-sm font-semibold ${item.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{item.kind === 'income' ? '+' : '−'}{euro.format(Number(item.amount))}</p></button> })}{!upcomingOccurrences.length && <EmptyState title="Nessuna scadenza imminente" description="Le ricorrenze attive compariranno qui automaticamente." />}</div><div className="rounded-[24px] border border-white/[0.055] bg-black/10 p-4"><p className="text-xs font-medium text-slate-500">Saldo previsto</p><div className="mt-5 space-y-4"><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Oggi</p><p className="mt-1 text-2xl font-semibold text-white">{euro.format(totals.balance)}</p></div><div className="h-px bg-white/[0.055]" /><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Tra {upcomingHorizon} giorni</p><p className={`mt-1 text-2xl font-semibold ${projectedBalance >= totals.balance ? 'text-emerald-300' : 'text-rose-300'}`}>{euro.format(projectedBalance)}</p><p className="mt-2 text-xs text-slate-600">Include solo le ricorrenze già programmate.</p></div></div></div></div>
+              <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]"><div className="space-y-2">{upcomingOccurrences.slice(0, 7).map(item => { const days = daysBetween(today(), item.transaction_date); const label = days === 0 ? 'Oggi' : days === 1 ? 'Domani' : dateFormatter.format(new Date(`${item.transaction_date}T12:00:00`)); return <button key={item.id} onClick={() => { setCalendarMonth(new Date(`${item.transaction_date.slice(0, 7)}-01T12:00:00`)); setSelectedCalendarDate(item.transaction_date); setActive('Calendario') }} className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.055] bg-white/[0.022] p-3 text-left transition hover:border-blue-300/20 hover:bg-blue-400/[0.055]"><div className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${days <= 1 ? 'bg-amber-400/10 text-amber-300' : item.kind === 'income' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-blue-400/10 text-blue-300'}`}><CalendarDays size={17} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{item.description?.replace(' · previsto', '') || 'Movimento ricorrente'}</p><p className="mt-1 truncate text-xs text-slate-600">{label} · {accountMap[item.account_id]?.name || 'Conto'} · previsto</p></div><p className={`shrink-0 text-sm font-semibold ${item.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{item.kind === 'income' ? '+' : '−'}{euro.format(Number(item.amount))}</p></button> })}{!upcomingOccurrences.length && <EmptyState title="Nessuna scadenza imminente" description="Le ricorrenze attive compariranno qui automaticamente." />}</div><div className="rounded-[24px] border border-white/[0.055] bg-black/10 p-4"><p className="text-xs font-medium text-slate-500">Saldo previsto</p><div className="mt-5 space-y-4"><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Oggi</p><p className="mt-1 text-2xl font-semibold text-white">{baseMoney(totals.balance)}</p></div><div className="h-px bg-white/[0.055]" /><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Tra {upcomingHorizon} giorni</p><p className={`mt-1 text-2xl font-semibold ${projectedBalance >= totals.balance ? 'text-emerald-300' : 'text-rose-300'}`}>{baseMoney(projectedBalance)}</p><p className="mt-2 text-xs text-slate-600">Include solo le ricorrenze già programmate.</p></div></div></div></div>
             </Card></WidgetFrame>
 
             if (widgetId === 'accounts') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[28px] p-5 sm:p-6">
@@ -941,7 +950,7 @@ export function DashboardPage({ user }: { user: User }) {
               <div className="divide-y divide-white/[0.045]">
                 {transactions.slice(0, 6).map(t => {
                   const category = t.category_id ? categoryMap[t.category_id] : undefined
-                  return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date, recurrence: 'none', recurrence_end: '' })} onDelete={() => void deleteTransaction(t.id)} />
+                  return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={formatMoney(Number(t.amount), t.currency || accountMap[t.account_id]?.currency || 'EUR')} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, currency: t.currency || accountMap[t.account_id]?.currency || 'EUR', kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date, recurrence: 'none', recurrence_end: '' })} onDelete={() => void deleteTransaction(t.id)} />
                 })}
                 {!transactions.length && <EmptyState title="Benvenuto in Velior" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
               </div>
@@ -950,7 +959,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} recurringTransactions={recurringTransactions} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} recurringTransactions={recurringTransactions} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} />}
 
       {categoryEditorOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">{categoryDraft.id ? 'Modifica' : 'Nuova categoria'}</p><h2 className="mt-1 text-xl font-semibold text-white">Categoria personalizzata</h2></div><button className="icon-button" onClick={() => setCategoryEditorOpen(false)}><X size={20} /></button></div><CategoryFields value={categoryDraft} onChange={setCategoryDraft} lockKind={Boolean(categoryDraft.id && transactions.some(transaction => transaction.category_id === categoryDraft.id))} /><div className="mt-5 flex justify-end gap-2"><button className="secondary-button !w-auto px-4" onClick={() => setCategoryEditorOpen(false)}>Annulla</button><button disabled={saving} className="primary-button !w-auto px-5" onClick={() => void saveCategory()}>{saving ? 'Salvataggio…' : categoryDraft.id ? 'Salva modifiche' : 'Crea categoria'}</button></div></Card></div>}
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
@@ -1011,18 +1020,22 @@ export function DashboardPage({ user }: { user: User }) {
 
 type AccountWithBalance = Account & { computedBalance: number }
 
-function AccountsView({ accounts, transactions, saving, accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, onAdd, onUpdate, onDelete, onOpenMovements }: {
+function AccountsView({ accounts, transactions, baseCurrency, exchangeRates, saving, accountName, setAccountName, accountType, setAccountType, accountCurrency, setAccountCurrency, openingBalance, setOpeningBalance, onAdd, onUpdate, onDelete, onOpenMovements }: {
   accounts: AccountWithBalance[]
   transactions: Transaction[]
+  baseCurrency: CurrencyCode
+  exchangeRates: Record<string, number>
   saving: boolean
   accountName: string
   setAccountName: (value: string) => void
   accountType: AccountType
   setAccountType: (value: AccountType) => void
+  accountCurrency: CurrencyCode
+  setAccountCurrency: (value: CurrencyCode) => void
   openingBalance: string
   setOpeningBalance: (value: string) => void
   onAdd: () => void
-  onUpdate: (id: string, values: { name: string; type: AccountType; openingBalance: number }) => void
+  onUpdate: (id: string, values: { name: string; type: AccountType; currency: string; openingBalance: number }) => void
   onDelete: (id: string) => void
   onOpenMovements: (id: string) => void
 }) {
@@ -1031,9 +1044,11 @@ function AccountsView({ accounts, transactions, saving, accountName, setAccountN
   const [editName, setEditName] = useState('')
   const [editType, setEditType] = useState<AccountType>('bank')
   const [editOpening, setEditOpening] = useState('')
+  const [editCurrency, setEditCurrency] = useState<CurrencyCode>('EUR')
 
-  const totalBalance = accounts.reduce((sum, account) => sum + account.computedBalance, 0)
-  const totalOpening = accounts.reduce((sum, account) => sum + Number(account.opening_balance), 0)
+  const convert = (amount: number, currency: string) => amount * (exchangeRates[currency] || 1) / (exchangeRates[baseCurrency] || 1)
+  const totalBalance = accounts.reduce((sum, account) => sum + convert(account.computedBalance, account.currency), 0)
+  const totalOpening = accounts.reduce((sum, account) => sum + convert(Number(account.opening_balance), account.currency), 0)
   const totalMovements = transactions.length
 
   function startEdit(account: AccountWithBalance) {
@@ -1041,12 +1056,13 @@ function AccountsView({ accounts, transactions, saving, accountName, setAccountN
     setEditName(account.name)
     setEditType(account.type)
     setEditOpening(String(account.opening_balance))
+    setEditCurrency((account.currency || 'EUR') as CurrencyCode)
   }
 
   function submitEdit() {
     if (!editingId) return
     const value = Number(editOpening.replace(',', '.'))
-    onUpdate(editingId, { name: editName, type: editType, openingBalance: value })
+    onUpdate(editingId, { name: editName, type: editType, currency: editCurrency, openingBalance: value })
     setEditingId(null)
   }
 
@@ -1062,17 +1078,17 @@ function AccountsView({ accounts, transactions, saving, accountName, setAccountN
     </div>
 
     <div className="mt-6 grid gap-3 sm:grid-cols-3">
-      <QuickStat label="Disponibilità totale" value={euro.format(totalBalance)} note={`${accounts.length} ${accounts.length === 1 ? 'conto attivo' : 'conti attivi'}`} icon={<WalletCards size={18} />} tone={totalBalance >= 0 ? 'positive' : 'negative'} />
-      <QuickStat label="Saldo iniziale" value={euro.format(totalOpening)} note="Somma dei saldi di apertura" icon={<Landmark size={18} />} tone="accent" />
+      <QuickStat label="Disponibilità totale" value={formatMoney(totalBalance, baseCurrency)} note={`${accounts.length} ${accounts.length === 1 ? 'conto attivo' : 'conti attivi'}`} icon={<WalletCards size={18} />} tone={totalBalance >= 0 ? 'positive' : 'negative'} />
+      <QuickStat label="Saldo iniziale" value={formatMoney(totalOpening, baseCurrency)} note="Somma dei saldi di apertura" icon={<Landmark size={18} />} tone="accent" />
       <QuickStat label="Movimenti collegati" value={String(totalMovements)} note="Su tutti i conti" icon={<ArrowUpRight size={18} />} tone="accent" />
     </div>
 
     {accounts.length === 0 ? <Card className="mt-4 rounded-[28px] p-5 sm:p-6">
       {!creating ? <div className="grid min-h-[260px] place-items-center rounded-[24px] border border-dashed border-white/[0.09] bg-white/[0.015] px-4 text-center">
         <div><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><WalletCards size={22} /></div><h2 className="mt-4 text-base font-semibold text-white">Nessun conto ancora</h2><p className="mt-2 text-sm text-slate-600">Crea il primo conto per iniziare a calcolare patrimonio e disponibilità.</p><button onClick={() => setCreating(true)} className="primary-button !w-auto mx-auto mt-5 flex items-center justify-center gap-2"><Plus size={16} />Crea il primo conto</button></div>
-      </div> : <AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} />}
+      </div> : <AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} />}
     </Card> : <>
-      {creating && <Card className="mt-4 rounded-[28px] p-5 sm:p-6"><AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} /></Card>}
+      {creating && <Card className="mt-4 rounded-[28px] p-5 sm:p-6"><AccountCreateForm accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} saving={saving} onCancel={() => setCreating(false)} onSubmit={submitCreate} /></Card>}
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {accounts.map(account => {
           const accountTransactions = transactions.filter(transaction => transaction.account_id === account.id)
@@ -1082,13 +1098,13 @@ function AccountsView({ accounts, transactions, saving, accountName, setAccountN
           return <Card key={account.id} className="rounded-[28px] p-5 sm:p-6">
             {isEditing ? <div>
               <div className="flex items-center justify-between"><div><p className="section-kicker">Modifica conto</p><h2 className="mt-1 text-xl font-semibold text-white">{account.name}</h2></div><button className="icon-button" onClick={() => setEditingId(null)}><X size={18} /></button></div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2"><input className="field" value={editName} onChange={event => setEditName(event.target.value)} placeholder="Nome del conto" /><select className="field" value={editType} onChange={event => setEditType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-4"><input className="field" value={editName} onChange={event => setEditName(event.target.value)} placeholder="Nome del conto" /><select className="field" value={editType} onChange={event => setEditType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select className="field" value={editCurrency} onChange={event => setEditCurrency(event.target.value as CurrencyCode)}>{supportedCurrencies.map(code => <option key={code} value={code}>{code}</option>)}</select></div>
               <input className="field mt-3" inputMode="decimal" value={editOpening} onChange={event => setEditOpening(event.target.value)} placeholder="Saldo iniziale" />
               <div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={() => setEditingId(null)}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={submitEdit}><Check size={16} />Salva</button></div>
             </div> : <>
               <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Landmark size={20} /></div><div className="min-w-0"><h2 className="truncate text-lg font-semibold text-white">{account.name}</h2><p className="mt-1 text-xs text-slate-600">{accountTypeLabels[account.type]}</p></div></div><div className="flex gap-1"><button className="icon-button" title="Modifica conto" onClick={() => startEdit(account)}><Pencil size={16} /></button><button className="icon-button text-rose-300" title={accountTransactions.length ? 'Il conto contiene movimenti' : 'Elimina conto'} onClick={() => onDelete(account.id)}><Trash2 size={16} /></button></div></div>
               <p className={`mt-6 text-3xl font-semibold tracking-[-0.04em] ${account.computedBalance >= 0 ? 'text-white' : 'text-rose-300'}`}>{euro.format(account.computedBalance)}</p><p className="mt-1 text-xs text-slate-600">Saldo disponibile</p>
-              <div className="mt-5 grid grid-cols-3 gap-2"><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Entrate</p><p className="mt-1 text-sm font-semibold text-emerald-300">+{shortEuro.format(income)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Uscite</p><p className="mt-1 text-sm font-semibold text-rose-300">-{shortEuro.format(expense)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Movimenti</p><p className="mt-1 text-sm font-semibold text-white">{accountTransactions.length}</p></div></div>
+              <div className="mt-5 grid grid-cols-3 gap-2"><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Entrate</p><p className="mt-1 text-sm font-semibold text-emerald-300">+{formatMoney(income, account.currency, true)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Uscite</p><p className="mt-1 text-sm font-semibold text-rose-300">-{formatMoney(expense, account.currency, true)}</p></div><div className="rounded-2xl bg-white/[0.025] p-3"><p className="text-[10px] uppercase tracking-[0.13em] text-slate-600">Movimenti</p><p className="mt-1 text-sm font-semibold text-white">{accountTransactions.length}</p></div></div>
               <button onClick={() => onOpenMovements(account.id)} className="secondary-button mt-4 flex w-full items-center justify-center gap-2">Mostra movimenti <ChevronRight size={16} /></button>
             </>}
           </Card>
@@ -1098,8 +1114,8 @@ function AccountsView({ accounts, transactions, saving, accountName, setAccountN
   </div>
 }
 
-function AccountCreateForm({ accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, saving, onCancel, onSubmit }: { accountName: string; setAccountName: (value: string) => void; accountType: AccountType; setAccountType: (value: AccountType) => void; openingBalance: string; setOpeningBalance: (value: string) => void; saving: boolean; onCancel: () => void; onSubmit: () => void }) {
-  return <div><div><p className="section-kicker">Nuova disponibilità</p><h2 className="mt-1 text-xl font-semibold text-white">Aggiungi conto</h2><p className="mt-2 text-sm text-slate-600">Inserisci il saldo reale alla data di creazione. I movimenti successivi aggiorneranno automaticamente la disponibilità.</p></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><input className="field" placeholder="Nome del conto" value={accountName} onChange={event => setAccountName(event.target.value)} /><select className="field" value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={event => setOpeningBalance(event.target.value)} /></div><div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={onCancel}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={onSubmit}><Plus size={16} />Crea conto</button></div></div>
+function AccountCreateForm({ accountName, setAccountName, accountType, setAccountType, accountCurrency, setAccountCurrency, openingBalance, setOpeningBalance, saving, onCancel, onSubmit }: { accountName: string; setAccountName: (value: string) => void; accountType: AccountType; setAccountType: (value: AccountType) => void; accountCurrency: CurrencyCode; setAccountCurrency: (value: CurrencyCode) => void; openingBalance: string; setOpeningBalance: (value: string) => void; saving: boolean; onCancel: () => void; onSubmit: () => void }) {
+  return <div><div><p className="section-kicker">Nuova disponibilità</p><h2 className="mt-1 text-xl font-semibold text-white">Aggiungi conto</h2><p className="mt-2 text-sm text-slate-600">Inserisci il saldo reale alla data di creazione. I movimenti successivi aggiorneranno automaticamente la disponibilità.</p></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><input className="field" placeholder="Nome del conto" value={accountName} onChange={event => setAccountName(event.target.value)} /><select className="field" value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select className="field" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value as CurrencyCode)}>{supportedCurrencies.map(code => <option key={code} value={code}>{code} · {currencyLabels[code]}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={event => setOpeningBalance(event.target.value)} /></div><div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={onCancel}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={onSubmit}><Plus size={16} />Crea conto</button></div></div>
 }
 
 function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }: { goals: FinancialGoal[]; averageMonthlySavings: number; onCreate: () => void; onEdit: (goal: FinancialGoal) => void; onDelete: (id: string) => void }) {
@@ -1182,6 +1198,12 @@ function SettingsView({ preferences, setPreferences, onOpenProfile }: { preferen
           <div><h2 className="text-lg font-semibold text-white">Pulsante notifiche</h2><p className="mt-1 text-xs leading-5 text-slate-500">Mostra o nasconde la campanella nella barra superiore.</p></div>
           <button type="button" role="switch" aria-checked={preferences.showNotifications} onClick={() => setPreferences({ ...preferences, showNotifications: !preferences.showNotifications })} className={`relative mt-1 h-7 w-12 rounded-full border transition ${preferences.showNotifications ? 'border-blue-300/40 bg-blue-400/30' : 'border-white/10 bg-white/[0.04]'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${preferences.showNotifications ? 'left-6' : 'left-1'}`} /></button>
         </div>
+      </Card>
+      <Card className="p-6 lg:col-span-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Valute</p>
+        <h2 className="mt-2 text-lg font-semibold text-white">Valuta principale e tassi di cambio</h2>
+        <p className="mt-1 text-xs leading-5 text-slate-500">I totali della dashboard vengono convertiti nella valuta principale. Inserisci quanti euro vale 1 unità di ogni valuta.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label><span className="text-xs text-slate-500">Valuta principale</span><select className="field mt-2" value={preferences.baseCurrency} onChange={e => setPreferences({ ...preferences, baseCurrency: e.target.value as CurrencyCode })}>{supportedCurrencies.map(code => <option key={code} value={code}>{code} · {currencyLabels[code]}</option>)}</select></label>{supportedCurrencies.filter(code => code !== 'EUR').map(code => <label key={code}><span className="text-xs text-slate-500">1 {code} in EUR</span><input className="field mt-2" inputMode="decimal" value={preferences.exchangeRates[code] ?? ''} onChange={e => { const value = Number(e.target.value.replace(',', '.')); setPreferences({ ...preferences, exchangeRates: { ...preferences.exchangeRates, [code]: Number.isFinite(value) && value > 0 ? value : preferences.exchangeRates[code] } }) }} /></label>)}</div>
       </Card>
       <Card className="p-6 lg:col-span-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Account</p>
@@ -2117,13 +2139,13 @@ function MovementsView(props: any) {
           <select className="filter-field" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="all">Tutte le categorie</option><option value="uncategorized">• Senza categoria</option>{categories.map((c: Category) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select>
         </div>
         <div className="mt-5 divide-y divide-white/[0.045]">
-          {transactions.map((t: Transaction) => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date, recurrence: 'none', recurrence_end: '' })} onDelete={() => void deleteTransaction(t.id)} /> })}
+          {transactions.map((t: Transaction) => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={formatMoney(Number(t.amount), t.currency || accountMap[t.account_id]?.currency || 'EUR')} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, currency: t.currency || accountMap[t.account_id]?.currency || 'EUR', kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date, recurrence: 'none', recurrence_end: '' })} onDelete={() => void deleteTransaction(t.id)} /> })}
           {!transactions.length && <EmptyState title="Nessun movimento trovato" description="Prova a cambiare i filtri oppure registra un nuovo movimento dal pannello a destra." />}
         </div>
       </Card>
       <div className="space-y-5">
         <Card className="rounded-[28px]"><div className="flex items-center gap-2"><Plus size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Nuovo movimento</h2></div><TransactionFields value={draft} accounts={accounts} categories={categories.filter((c: Category) => c.kind === draft.kind)} onChange={setDraft} /><button disabled={saving} onClick={() => void saveTransaction(draft)} className="primary-button mt-4">Registra movimento</button></Card>
-        {recurringTransactions.length > 0 && <Card className="rounded-[28px]"><div className="flex items-center gap-2"><RotateCcw size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Ricorrenze attive</h2></div><div className="mt-4 space-y-2">{recurringTransactions.map((rule: RecurringTransaction) => <div key={rule.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{rule.description || categoryMap[rule.category_id || '']?.name || 'Movimento ricorrente'}</p><p className="mt-1 text-[11px] text-slate-500">{recurrenceLabel(rule.frequency)} · prossimo {dateFormatter.format(new Date(`${rule.next_run_date}T12:00:00`))}</p></div><p className={`text-xs font-semibold ${rule.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{rule.kind === 'income' ? '+' : '−'}{euro.format(Number(rule.amount))}</p><button type="button" onClick={() => void onDeleteRecurring(rule.id)} className="icon-button" aria-label="Disattiva ricorrenza"><Trash2 size={15} /></button></div>)}</div></Card>}
+        {recurringTransactions.length > 0 && <Card className="rounded-[28px]"><div className="flex items-center gap-2"><RotateCcw size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Ricorrenze attive</h2></div><div className="mt-4 space-y-2">{recurringTransactions.map((rule: RecurringTransaction) => <div key={rule.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{rule.description || categoryMap[rule.category_id || '']?.name || 'Movimento ricorrente'}</p><p className="mt-1 text-[11px] text-slate-500">{recurrenceLabel(rule.frequency)} · prossimo {dateFormatter.format(new Date(`${rule.next_run_date}T12:00:00`))}</p></div><p className={`text-xs font-semibold ${rule.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{rule.kind === 'income' ? '+' : '−'}{formatMoney(Number(rule.amount), rule.currency || accountMap[rule.account_id]?.currency || 'EUR')}</p><button type="button" onClick={() => void onDeleteRecurring(rule.id)} className="icon-button" aria-label="Disattiva ricorrenza"><Trash2 size={15} /></button></div>)}</div></Card>}
         <Card className="rounded-[28px]"><div className="flex items-center gap-2"><Landmark size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Aggiungi conto</h2></div><div className="mt-4 space-y-3"><input className="field" placeholder="Nome del conto" value={accountName} onChange={e => setAccountName(e.target.value)} /><select className="field" value={accountType} onChange={e => setAccountType(e.target.value)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={e => setOpeningBalance(e.target.value)} /></div><button disabled={saving} onClick={() => void addAccount()} className="secondary-button mt-4">Crea conto</button></Card>
       </div>
     </div>
@@ -2131,5 +2153,5 @@ function MovementsView(props: any) {
 }
 
 function TransactionFields({ value, accounts, categories, onChange }: { value: TxDraft; accounts: Account[]; categories: Category[]; onChange: (value: TxDraft) => void }) {
-  return <div className="mt-4 grid gap-3 sm:grid-cols-2"><select className="field" value={value.account_id} onChange={e => onChange({ ...value, account_id: e.target.value })}><option value="">Seleziona conto</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select><select className="field" value={value.kind} onChange={e => onChange({ ...value, kind: e.target.value as TransactionKind, category_id: '' })}><option value="expense">Uscita</option><option value="income">Entrata</option></select><input className="field" inputMode="decimal" placeholder="Importo" value={value.amount} onChange={e => onChange({ ...value, amount: e.target.value })} /><input className="field" type="date" value={value.transaction_date} onChange={e => onChange({ ...value, transaction_date: e.target.value })} /><select className="field" value={value.category_id} onChange={e => onChange({ ...value, category_id: e.target.value })}><option value="">Senza categoria</option>{categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select><input className="field" placeholder="Descrizione" value={value.description} onChange={e => onChange({ ...value, description: e.target.value })} />{!value.id && <><select className="field" value={value.recurrence} onChange={e => onChange({ ...value, recurrence: e.target.value as RecurrenceFrequency })}><option value="none">Non ripetere</option><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option><option value="yearly">Ogni anno</option></select>{value.recurrence !== 'none' && <label className="space-y-1"><span className="block px-1 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Fine ricorrenza (opzionale)</span><input className="field" type="date" min={value.transaction_date} value={value.recurrence_end} onChange={e => onChange({ ...value, recurrence_end: e.target.value })} aria-label="Data fine ricorrenza opzionale" /></label>} {value.recurrence !== 'none' && <p className="sm:col-span-2 text-[11px] leading-5 text-slate-500">La prima data è la prima scadenza. Lascia vuota la fine ricorrenza per continuare anche nei mesi futuri.</p>}</>}</div>
+  return <div className="mt-4 grid gap-3 sm:grid-cols-2"><select className="field" value={value.account_id} onChange={e => { const account = accounts.find(a => a.id === e.target.value); onChange({ ...value, account_id: e.target.value, currency: account?.currency || value.currency || 'EUR' }) }}><option value="">Seleziona conto</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select><select className="field" value={value.kind} onChange={e => onChange({ ...value, kind: e.target.value as TransactionKind, category_id: '' })}><option value="expense">Uscita</option><option value="income">Entrata</option></select><input className="field" inputMode="decimal" placeholder="Importo" value={value.amount} onChange={e => onChange({ ...value, amount: e.target.value })} /><select className="field" value={value.currency} onChange={e => onChange({ ...value, currency: e.target.value })}>{supportedCurrencies.map(code => <option key={code} value={code}>{code} · {currencyLabels[code]}</option>)}</select><input className="field" type="date" value={value.transaction_date} onChange={e => onChange({ ...value, transaction_date: e.target.value })} /><select className="field" value={value.category_id} onChange={e => onChange({ ...value, category_id: e.target.value })}><option value="">Senza categoria</option>{categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select><input className="field" placeholder="Descrizione" value={value.description} onChange={e => onChange({ ...value, description: e.target.value })} />{!value.id && <><select className="field" value={value.recurrence} onChange={e => onChange({ ...value, recurrence: e.target.value as RecurrenceFrequency })}><option value="none">Non ripetere</option><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option><option value="yearly">Ogni anno</option></select>{value.recurrence !== 'none' && <label className="space-y-1"><span className="block px-1 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Fine ricorrenza (opzionale)</span><input className="field" type="date" min={value.transaction_date} value={value.recurrence_end} onChange={e => onChange({ ...value, recurrence_end: e.target.value })} aria-label="Data fine ricorrenza opzionale" /></label>} {value.recurrence !== 'none' && <p className="sm:col-span-2 text-[11px] leading-5 text-slate-500">La prima data è la prima scadenza. Lascia vuota la fine ricorrenza per continuare anche nei mesi futuri.</p>}</>}</div>
 }
