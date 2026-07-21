@@ -1,4 +1,4 @@
-FINANCE OS v2.8.0 - ESPORTAZIONE DATI E REPORT
+FINANCE OS v2.8.1 - ESPORTAZIONE DATI E REPORT
 
 Novità:
 - Nuova voce Esporta nel menu laterale.
