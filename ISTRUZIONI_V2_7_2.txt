@@ -1,0 +1,6 @@
+FINANCE OS v2.7.2 — SCADENZE FUTURE E CANCELLAZIONE DAL CALENDARIO
+
+- Lascia vuota la data fine per mantenere la ricorrenza nei mesi futuri.
+- Dal pannello destro del calendario puoi eliminare movimenti registrati e ricorrenze previste.
+- Eliminando una previsione vengono rimosse tutte le scadenze future della ricorrenza; i movimenti già registrati restano invariati.
+- Nessuna nuova migration Supabase richiesta.

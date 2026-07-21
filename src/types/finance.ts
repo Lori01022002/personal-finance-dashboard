@@ -36,4 +36,5 @@ export type Transaction = {
   transaction_date: string
   created_at: string
   updated_at: string
+  recurring_transaction_id?: string | null
 }
