@@ -1,0 +1,9 @@
+Finance OS v2.7.6
+
+Correzione Apple Passwords:
+- form di accesso separato da registrazione, recupero e reset;
+- nel DOM del login non sono presenti campi new-password;
+- autocomplete username + current-password;
+- form compatibile con compilazione e salvataggio credenziali Safari.
+
+Nessuna nuova migration Supabase necessaria.
