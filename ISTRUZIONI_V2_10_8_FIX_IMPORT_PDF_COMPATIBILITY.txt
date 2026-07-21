@@ -1,0 +1,6 @@
+Velior v2.10.8
+
+Correzione importazione PDF:
+- pdfjs-dist bloccato alla versione 3.11.174, più compatibile con Safari/macOS/iOS.
+- import legacy aggiornati ai file .js.
+- nessuna modifica alla logica di riconoscimento o importazione movimenti.

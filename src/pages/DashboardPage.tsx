@@ -13,8 +13,8 @@ import { FinanceLane } from '../components/FinanceLane'
 import { QuickStat } from '../components/QuickStat'
 import { TransactionItem } from '../components/TransactionItem'
 import { EmptyState } from '../components/EmptyState'
-import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
+import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.js'
+import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.js?url'
 
 GlobalWorkerOptions.workerSrc = pdfWorker
 
@@ -1672,7 +1672,7 @@ async function extractOcrLines(file: File, onProgress: (progress: number, status
         canvas.height = Math.ceil(viewport.height)
         const context = canvas.getContext('2d', { willReadFrequently: true })
         if (!context) throw new Error('Il browser non riesce a preparare la pagina per l’OCR.')
-        await page.render({ canvasContext: context, viewport, canvas }).promise
+        await page.render({ canvasContext: context, viewport }).promise
         const result = await worker.recognize(canvas)
         texts.push(result.data.text)
         canvas.width = 1; canvas.height = 1
