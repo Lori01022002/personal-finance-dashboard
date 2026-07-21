@@ -67,7 +67,7 @@ const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; descri
 const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id)
 const resizableWidgets: DashboardWidgetId[] = ['goals', 'metrics', 'lanes', 'insights', 'upcoming', 'accounts', 'recent']
 const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', goals: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', upcoming: 'full', accounts: 'full', recent: 'full' }
-const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
+const legacyDashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today(), recurrence: 'none', recurrence_end: '' })
 const emptyGoalDraft = (): GoalDraft => ({ name: '', emoji: '🎯', target: '', saved: '' })
 const emptyInvestmentDraft = (): InvestmentDraft => ({ name: '', symbol: '', type: 'etf', quantity: '', averagePrice: '', currentPrice: '' })
@@ -136,23 +136,29 @@ export function DashboardPage({ user }: { user: User }) {
   const [investments, setInvestments] = useState<InvestmentAsset[]>(() => {
     try { return JSON.parse(localStorage.getItem(`finance-os-investments-${user.id}`) || '[]') as InvestmentAsset[] } catch { return [] }
   })
+  const dashboardPreferencesKey = `finance-os-dashboard-preferences-v10-${user.id}`
+  const readDashboardPreferences = () => {
+    const current = localStorage.getItem(dashboardPreferencesKey)
+    const legacy = localStorage.getItem(legacyDashboardPreferencesKey)
+    return current || legacy || '{}'
+  }
   const [draggedWidget, setDraggedWidget] = useState<DashboardWidgetId | null>(null)
   const [widgetOrder, setWidgetOrder] = useState<DashboardWidgetId[]>(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem(dashboardPreferencesKey) || '{}') as { order?: DashboardWidgetId[] }
+      const stored = JSON.parse(readDashboardPreferences()) as { order?: DashboardWidgetId[] }
       const valid = (stored.order || []).filter(id => defaultDashboardOrder.includes(id))
       return [...valid, ...defaultDashboardOrder.filter(id => !valid.includes(id))]
     } catch { return defaultDashboardOrder }
   })
   const [hiddenWidgets, setHiddenWidgets] = useState<DashboardWidgetId[]>(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem(dashboardPreferencesKey) || '{}') as { hidden?: DashboardWidgetId[] }
+      const stored = JSON.parse(readDashboardPreferences()) as { hidden?: DashboardWidgetId[] }
       return (stored.hidden || []).filter(id => defaultDashboardOrder.includes(id))
     } catch { return [] }
   })
   const [widgetSizes, setWidgetSizes] = useState<Record<DashboardWidgetId, DashboardWidgetSize>>(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem(dashboardPreferencesKey) || '{}') as { sizes?: Partial<Record<DashboardWidgetId, DashboardWidgetSize>> }
+      const stored = JSON.parse(readDashboardPreferences()) as { sizes?: Partial<Record<DashboardWidgetId, DashboardWidgetSize>> }
       return { ...defaultWidgetSizes, ...(stored.sizes || {}) }
     } catch { return defaultWidgetSizes }
   })
@@ -333,7 +339,7 @@ export function DashboardPage({ user }: { user: User }) {
   useEffect(() => { void load(); void loadProfile() }, [])
   useEffect(() => {
     localStorage.setItem(dashboardPreferencesKey, JSON.stringify({ order: widgetOrder, hidden: hiddenWidgets, sizes: widgetSizes }))
-  }, [widgetOrder, hiddenWidgets, widgetSizes])
+  }, [dashboardPreferencesKey, widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(preferencesStorageKey, JSON.stringify(preferences)) }, [preferences, preferencesStorageKey])
   useEffect(() => { localStorage.setItem(notificationReadStorageKey, JSON.stringify(readNotificationIds)) }, [readNotificationIds, notificationReadStorageKey])
   useEffect(() => { localStorage.setItem(upcomingHorizonStorageKey, String(upcomingHorizon)) }, [upcomingHorizon, upcomingHorizonStorageKey])
@@ -808,7 +814,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Finance OS v2.8.3</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.8.6</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -858,7 +864,7 @@ export function DashboardPage({ user }: { user: User }) {
                     <div className="mt-3 flex items-end justify-between gap-4"><div><p className="text-2xl font-semibold tracking-tight text-white">{Math.round(progress)}%</p><p className="mt-1 text-xs text-slate-500">Mancano {shortEuro.format(remaining)}</p></div><div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Data stimata</p><p className="mt-1 text-sm font-medium text-blue-200">{remaining === 0 ? 'Raggiunto' : eta || 'Dati insufficienti'}</p></div></div>
                   </div>
                 })}
-              </div> : <div className="mt-5 overflow-hidden rounded-[24px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] p-7 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={22} /></div><p className="mt-3 font-medium text-slate-200">Nessun obiettivo ancora</p><p className="mt-1 text-sm text-slate-600">Crea il primo traguardo e Finance OS calcolerà quando potrai raggiungerlo.</p><button onClick={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} className="secondary-button !w-auto mx-auto mt-5 inline-flex max-w-full items-center justify-center gap-2 whitespace-nowrap"><Plus size={16} />Crea il primo obiettivo</button></div>}
+              </div> : <div className="mt-5 overflow-hidden rounded-[24px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] p-7 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={22} /></div><p className="mt-3 font-medium text-slate-200">Nessun obiettivo ancora</p><p className="mt-1 text-sm text-slate-600">Crea il primo traguardo e Velior calcolerà quando potrai raggiungerlo.</p><button onClick={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} className="secondary-button !w-auto mx-auto mt-5 inline-flex max-w-full items-center justify-center gap-2 whitespace-nowrap"><Plus size={16} />Crea il primo obiettivo</button></div>}
             </Card></WidgetFrame>
 
             if (widgetId === 'patrimony') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><section className="hero-panel relative overflow-hidden rounded-[30px] border border-blue-300/[0.12] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.23)] sm:p-7 lg:p-8">
@@ -937,7 +943,7 @@ export function DashboardPage({ user }: { user: User }) {
                   const category = t.category_id ? categoryMap[t.category_id] : undefined
                   return <TransactionItem key={t.id} icon={category?.icon || (t.kind === 'income' ? '↓' : '↑')} title={t.description || category?.name || 'Movimento'} category={category?.name || 'Senza categoria'} account={accountMap[t.account_id]?.name || 'Conto'} date={dateFormatter.format(new Date(`${t.transaction_date}T12:00:00`))} amount={euro.format(Number(t.amount))} kind={t.kind} onEdit={() => setEditing({ id: t.id, account_id: t.account_id, kind: t.kind, amount: String(t.amount), category_id: t.category_id || '', description: t.description || '', transaction_date: t.transaction_date, recurrence: 'none', recurrence_end: '' })} onDelete={() => void deleteTransaction(t.id)} />
                 })}
-                {!transactions.length && <EmptyState title="Benvenuto in Finance OS" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
+                {!transactions.length && <EmptyState title="Benvenuto in Velior" description="Aggiungi un conto e registra il primo movimento. Bastano pochi secondi per iniziare." />}
               </div>
             </Card></WidgetFrame>
           })}
@@ -1128,7 +1134,7 @@ function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }:
             <div className="mt-4 rounded-2xl bg-[#080d18] px-4 py-3"><p className="text-xs text-slate-600">Data stimata</p><p className="mt-1 text-sm font-medium text-slate-300">{remaining <= 0 ? 'Obiettivo raggiunto' : targetDate ? targetDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) : 'Serve un risparmio mensile positivo'}</p></div>
           </div>
         })}
-      </div> : <div className="rounded-[26px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] px-5 py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={25} /></div><h2 className="mt-4 text-lg font-semibold text-white">Nessun obiettivo ancora</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Crea il tuo primo traguardo. Finance OS userà il tuo risparmio medio per stimare quando potrai raggiungerlo.</p><button onClick={onCreate} className="primary-button !w-auto mx-auto mt-6 inline-flex items-center justify-center gap-2"><Plus size={16} />Crea il primo obiettivo</button></div>}
+      </div> : <div className="rounded-[26px] border border-dashed border-blue-300/15 bg-blue-400/[0.025] px-5 py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Target size={25} /></div><h2 className="mt-4 text-lg font-semibold text-white">Nessun obiettivo ancora</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Crea il tuo primo traguardo. Velior userà il tuo risparmio medio per stimare quando potrai raggiungerlo.</p><button onClick={onCreate} className="primary-button !w-auto mx-auto mt-6 inline-flex items-center justify-center gap-2"><Plus size={16} />Crea il primo obiettivo</button></div>}
     </Card>
   </div>
 }
@@ -1144,7 +1150,7 @@ function SettingsView({ preferences, setPreferences, onOpenProfile }: { preferen
     <div className="mb-7">
       <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-blue-300/70">Preferenze</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Impostazioni app</h1>
-      <p className="mt-2 text-sm text-slate-500">Personalizza il comportamento e l’aspetto di Finance OS su questo dispositivo.</p>
+      <p className="mt-2 text-sm text-slate-500">Personalizza il comportamento e l’aspetto di Velior su questo dispositivo.</p>
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-6 lg:col-span-2">
@@ -1848,7 +1854,7 @@ function ExportView({ transactions, accounts, categories }: { transactions: Tran
   const exportRows = rows.map(item => ({
     Data: item.transaction_date, Tipo: item.kind === 'income' ? 'Entrata' : 'Uscita', Descrizione: item.description || '', Categoria: item.category_id ? categoryMap[item.category_id]?.name || '' : 'Senza categoria', Conto: accountMap[item.account_id]?.name || '', Importo: Number(item.amount)
   }))
-  const fileBase = `finance-os-${fromDate || 'inizio'}-${toDate || 'oggi'}`
+  const fileBase = `velior-${fromDate || 'inizio'}-${toDate || 'oggi'}`
   function downloadBlob(blob: Blob, filename: string) { const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); URL.revokeObjectURL(url) }
   function exportCsv() {
     setBusy('csv')
@@ -1874,7 +1880,7 @@ function ExportView({ transactions, accounts, categories }: { transactions: Tran
       const { jsPDF } = await import('jspdf')
       const autoTable = (await import('jspdf-autotable')).default
       const doc = new jsPDF({ orientation: 'landscape' })
-      doc.setFontSize(18); doc.text('Finance OS - Report movimenti', 14, 16)
+      doc.setFontSize(18); doc.text('Velior - Report movimenti', 14, 16)
       doc.setFontSize(10); doc.text(`Entrate: ${euro.format(income)}   Uscite: ${euro.format(expense)}   Saldo: ${euro.format(income - expense)}   Movimenti: ${rows.length}`, 14, 24)
       autoTable(doc, { startY: 30, head: [['Data','Tipo','Descrizione','Categoria','Conto','Importo']], body: exportRows.map(row => [row.Data,row.Tipo,row.Descrizione,row.Categoria,row.Conto,euro.format(row.Importo)]), styles: { fontSize: 8 }, headStyles: { fillColor: [37, 99, 235] } })
       doc.save(`${fileBase}.pdf`)

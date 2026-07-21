@@ -1,0 +1,13 @@
+Velior v2.8.6
+
+Rebranding dell’app da Finance OS a Velior.
+
+Modifiche:
+- nome Velior nel menu laterale e nell’account
+- nome Velior nella schermata di accesso
+- titolo browser e manifest PWA aggiornati
+- report e nomi dei file esportati aggiornati
+- testi interni visibili aggiornati
+- chiavi localStorage lasciate invariate per non perdere preferenze e dati locali esistenti
+
+Non sono richieste modifiche a Supabase.

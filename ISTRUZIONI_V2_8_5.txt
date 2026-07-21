@@ -1,0 +1,10 @@
+FINANCE OS v2.8.5 — HOME PERSONALIZZABILE
+
+Novità:
+- Pulsante “Personalizza Home” nella Panoramica.
+- Possibilità di mostrare, nascondere e riordinare i widget.
+- Widget ridimensionabili a metà o larghezza intera quando supportato.
+- Preferenze salvate separatamente per ogni account sul dispositivo.
+- Nessuna modifica richiesta su Supabase.
+
+Carica l’intera cartella su Vercel come nelle versioni precedenti.
