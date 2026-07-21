@@ -159,3 +159,37 @@ html[data-theme="light"] .auth-card .auth-submit {
 }
 .auth-card .auth-submit:hover { background: #93c5fd !important; }
 .auth-card .auth-submit:disabled { color: #07111f !important; opacity: .55; }
+
+
+/* Finance OS v2.8.4 — category tabs with stronger semantic colors */
+.category-tab {
+  border-radius: .75rem;
+  padding: .5rem 1rem;
+  font-size: .875rem;
+  font-weight: 650;
+  color: #64748b;
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.category-tab:hover { color: #f8fafc; }
+.category-tab-expense.is-active {
+  background: rgba(244,63,94,.18);
+  color: #fb7185;
+  box-shadow: inset 0 0 0 1px rgba(251,113,133,.18);
+}
+.category-tab-income.is-active {
+  background: rgba(16,185,129,.18);
+  color: #34d399;
+  box-shadow: inset 0 0 0 1px rgba(52,211,153,.18);
+}
+html[data-theme="light"] .category-tab { color: #64748b; }
+html[data-theme="light"] .category-tab:hover { color: #0f172a; }
+html[data-theme="light"] .category-tab-expense.is-active {
+  background: #ffe4e6;
+  color: #be123c;
+  box-shadow: inset 0 0 0 1px #fda4af;
+}
+html[data-theme="light"] .category-tab-income.is-active {
+  background: #d1fae5;
+  color: #047857;
+  box-shadow: inset 0 0 0 1px #6ee7b7;
+}

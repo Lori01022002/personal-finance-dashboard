@@ -1,0 +1,8 @@
+Finance OS v2.8.4
+
+Correzione colori selettore Categorie:
+- Uscite: rosso più marcato e leggibile.
+- Entrate: verde marcato e leggibile.
+- Contrasto ottimizzato sia per tema chiaro sia per tema scuro.
+
+Non sono richieste modifiche a Supabase.
