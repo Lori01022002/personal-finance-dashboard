@@ -164,7 +164,7 @@ export function DashboardPage({ user }: { user: User }) {
   async function materializeDueRecurring(rules: RecurringTransaction[], existing: Transaction[]) {
     const todayKey = today()
     const inserts: Array<Record<string, unknown>> = []
-    const updates: Array<{ id: string; next_run_date: string; is_active?: boolean }> = []
+    const updates: Array<{ id: string; next_run_date: string; is_active: boolean }> = []
     const fingerprints = new Set(existing.map(item => `${item.transaction_date}|${item.account_id}|${item.kind}|${Number(item.amount).toFixed(2)}|${item.description || ''}`))
     for (const rule of rules) {
       let due = rule.next_run_date
@@ -185,6 +185,10 @@ export function DashboardPage({ user }: { user: User }) {
       if (!insertError) setTransactions(current => [...inserts.map((row, index) => ({ ...row, id: `generated-${Date.now()}-${index}`, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as Transaction)), ...current])
     }
     for (const update of updates) await supabase.from('recurring_transactions').update({ next_run_date: update.next_run_date, is_active: update.is_active }).eq('id', update.id)
+    return rules.map(rule => {
+      const update = updates.find(item => item.id === rule.id)
+      return update ? { ...rule, next_run_date: update.next_run_date, is_active: update.is_active } : rule
+    }).filter(rule => rule.is_active)
   }
 
   async function load() {
@@ -207,8 +211,10 @@ export function DashboardPage({ user }: { user: User }) {
     const transactionData = (t.data || []) as Transaction[]
     setTransactions(transactionData)
     const recurringData = r.error ? [] : (r.data || []) as RecurringTransaction[]
-    setRecurringTransactions(recurringData)
-    if (!r.error) await materializeDueRecurring(recurringData, transactionData)
+    if (!r.error) {
+      const refreshedRecurring = await materializeDueRecurring(recurringData, transactionData)
+      setRecurringTransactions(refreshedRecurring)
+    } else setRecurringTransactions([])
     setDraft(current => ({ ...current, account_id: current.account_id || accountData[0]?.id || '' }))
     setError('')
   }
@@ -400,17 +406,19 @@ export function DashboardPage({ user }: { user: User }) {
     if (!source.account_id || !Number.isFinite(amount) || amount <= 0 || !source.transaction_date) return setError('Inserisci conto, importo e data validi.')
     setSaving(true)
     const payload = { account_id: source.account_id, kind: source.kind, amount, category_id: source.category_id || null, description: source.description.trim() || null, transaction_date: source.transaction_date }
-    const result = source.id
-      ? await supabase.from('transactions').update(payload).eq('id', source.id)
-      : await supabase.from('transactions').insert({ ...payload, user_id: user.id })
-    if (!result.error && !source.id && source.recurrence !== 'none') {
-      const nextRunDate = addRecurrence(source.transaction_date, source.recurrence)
+    let result: { error: { message: string } | null }
+    if (!source.id && source.recurrence !== 'none') {
       const { error: recurringError } = await supabase.from('recurring_transactions').insert({
         user_id: user.id, account_id: source.account_id, category_id: source.category_id || null, kind: source.kind,
         amount, description: source.description.trim() || null, frequency: source.recurrence, start_date: source.transaction_date,
-        next_run_date: nextRunDate, end_date: source.recurrence_end || null, is_active: true,
+        next_run_date: source.transaction_date, end_date: source.recurrence_end || null, is_active: true,
       })
+      result = { error: recurringError }
       if (recurringError) { setSaving(false); setError(recurringError.message.includes('recurring_transactions') ? 'Esegui prima la migration v2.6 inclusa nello ZIP su Supabase.' : recurringError.message); return }
+    } else {
+      result = source.id
+        ? await supabase.from('transactions').update(payload).eq('id', source.id)
+        : await supabase.from('transactions').insert({ ...payload, user_id: user.id })
     }
     setSaving(false)
     if (result.error) setError(result.error.message)
@@ -1954,5 +1962,5 @@ function MovementsView(props: any) {
 }
 
 function TransactionFields({ value, accounts, categories, onChange }: { value: TxDraft; accounts: Account[]; categories: Category[]; onChange: (value: TxDraft) => void }) {
-  return <div className="mt-4 grid gap-3 sm:grid-cols-2"><select className="field" value={value.account_id} onChange={e => onChange({ ...value, account_id: e.target.value })}><option value="">Seleziona conto</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select><select className="field" value={value.kind} onChange={e => onChange({ ...value, kind: e.target.value as TransactionKind, category_id: '' })}><option value="expense">Uscita</option><option value="income">Entrata</option></select><input className="field" inputMode="decimal" placeholder="Importo" value={value.amount} onChange={e => onChange({ ...value, amount: e.target.value })} /><input className="field" type="date" value={value.transaction_date} onChange={e => onChange({ ...value, transaction_date: e.target.value })} /><select className="field" value={value.category_id} onChange={e => onChange({ ...value, category_id: e.target.value })}><option value="">Senza categoria</option>{categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select><input className="field" placeholder="Descrizione" value={value.description} onChange={e => onChange({ ...value, description: e.target.value })} />{!value.id && <><select className="field" value={value.recurrence} onChange={e => onChange({ ...value, recurrence: e.target.value as RecurrenceFrequency })}><option value="none">Non ripetere</option><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option><option value="yearly">Ogni anno</option></select>{value.recurrence !== 'none' && <input className="field" type="date" min={value.transaction_date} value={value.recurrence_end} onChange={e => onChange({ ...value, recurrence_end: e.target.value })} aria-label="Data fine ricorrenza" title="Data fine opzionale" />}</>}</div>
+  return <div className="mt-4 grid gap-3 sm:grid-cols-2"><select className="field" value={value.account_id} onChange={e => onChange({ ...value, account_id: e.target.value })}><option value="">Seleziona conto</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select><select className="field" value={value.kind} onChange={e => onChange({ ...value, kind: e.target.value as TransactionKind, category_id: '' })}><option value="expense">Uscita</option><option value="income">Entrata</option></select><input className="field" inputMode="decimal" placeholder="Importo" value={value.amount} onChange={e => onChange({ ...value, amount: e.target.value })} /><input className="field" type="date" value={value.transaction_date} onChange={e => onChange({ ...value, transaction_date: e.target.value })} /><select className="field" value={value.category_id} onChange={e => onChange({ ...value, category_id: e.target.value })}><option value="">Senza categoria</option>{categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select><input className="field" placeholder="Descrizione" value={value.description} onChange={e => onChange({ ...value, description: e.target.value })} />{!value.id && <><select className="field" value={value.recurrence} onChange={e => onChange({ ...value, recurrence: e.target.value as RecurrenceFrequency })}><option value="none">Non ripetere</option><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option><option value="yearly">Ogni anno</option></select>{value.recurrence !== 'none' && <input className="field" type="date" min={value.transaction_date} value={value.recurrence_end} onChange={e => onChange({ ...value, recurrence_end: e.target.value })} aria-label="Data fine ricorrenza" title="Data fine opzionale" />} {value.recurrence !== 'none' && <p className="sm:col-span-2 text-[11px] leading-5 text-slate-500">La data del movimento indica la prima scadenza. Il movimento verrà registrato solo quando quella data arriverà.</p>}</>}</div>
 }

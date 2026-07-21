@@ -1,0 +1,7 @@
+FINANCE OS v2.7.1 — FIX RICORRENZE FUTURE
+
+- La data inserita è ora la prima scadenza futura.
+- Un movimento ricorrente non viene più registrato subito.
+- Il movimento reale viene creato automaticamente solo quando arriva la data.
+- Eliminato il doppione registrato/previsto nello stesso giorno.
+- Nessuna nuova migration Supabase richiesta.
