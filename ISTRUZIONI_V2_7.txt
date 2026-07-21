@@ -1,0 +1,12 @@
+FINANCE OS v2.7.0 — PROSSIME SCADENZE
+
+Novità:
+- nuovo widget personalizzabile "Prossime scadenze" nella Home;
+- selezione dell'orizzonte: 7, 15, 30 o 90 giorni;
+- saldo previsto calcolato sulle ricorrenze programmate;
+- clic su una scadenza per aprire il giorno corrispondente nel Calendario;
+- calendario con distinzione tra movimenti registrati e previsti;
+- notifiche automatiche per scadenze di oggi, domani e dei prossimi 3 giorni.
+
+Non sono necessarie nuove migration Supabase.
+La migration recurring_v2_6.sql deve essere già stata eseguita, come nella versione precedente.

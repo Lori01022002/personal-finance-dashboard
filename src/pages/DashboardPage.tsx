@@ -38,7 +38,7 @@ type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type RecurrenceFrequency = 'none' | 'weekly' | 'monthly' | 'yearly'
 type TxDraft = { id?: string; account_id: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string; recurrence: RecurrenceFrequency; recurrence_end: string }
 type RecurringTransaction = { id: string; user_id: string; account_id: string; category_id: string | null; kind: TransactionKind; amount: number; description: string | null; frequency: Exclude<RecurrenceFrequency, 'none'>; start_date: string; next_run_date: string; end_date: string | null; is_active: boolean; created_at: string; updated_at: string }
-type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'accounts' | 'recent'
+type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'upcoming' | 'accounts' | 'recent'
 type DashboardWidgetSize = 'half' | 'full'
 type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
 type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
@@ -58,13 +58,14 @@ const dashboardWidgetDefinitions: { id: DashboardWidgetId; label: string; descri
   { id: 'metrics', label: 'Metriche rapide', description: 'Cash flow, media giornaliera, giorno più costoso e ultima entrata.' },
   { id: 'lanes', label: 'Corsie di spesa', description: 'Distribuzione delle uscite per categoria.' },
   { id: 'insights', label: 'In sintesi', description: 'Indicazioni immediate generate dai tuoi dati.' },
+  { id: 'upcoming', label: 'Prossime scadenze', description: 'Entrate e uscite ricorrenti previste nei prossimi giorni.' },
   { id: 'accounts', label: 'Disponibilità conti', description: 'Saldo aggiornato dei conti collegati.' },
   { id: 'recent', label: 'Ultimi movimenti', description: 'Le operazioni registrate più di recente.' },
 ]
 
 const defaultDashboardOrder = dashboardWidgetDefinitions.map(widget => widget.id)
-const resizableWidgets: DashboardWidgetId[] = ['goals', 'metrics', 'lanes', 'insights', 'accounts', 'recent']
-const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', goals: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', accounts: 'full', recent: 'full' }
+const resizableWidgets: DashboardWidgetId[] = ['goals', 'metrics', 'lanes', 'insights', 'upcoming', 'accounts', 'recent']
+const defaultWidgetSizes: Record<DashboardWidgetId, DashboardWidgetSize> = { feed: 'full', goals: 'full', patrimony: 'full', summary: 'full', metrics: 'full', lanes: 'full', insights: 'full', upcoming: 'full', accounts: 'full', recent: 'full' }
 const dashboardPreferencesKey = 'finance-os-dashboard-preferences-v09'
 const emptyDraft = (): TxDraft => ({ account_id: '', kind: 'expense', amount: '', category_id: '', description: '', transaction_date: today(), recurrence: 'none', recurrence_end: '' })
 const emptyGoalDraft = (): GoalDraft => ({ name: '', emoji: '🎯', target: '', saved: '' })
@@ -75,6 +76,11 @@ export function DashboardPage({ user }: { user: User }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([])
+  const upcomingHorizonStorageKey = `finance-os-upcoming-horizon-${user.id}`
+  const [upcomingHorizon, setUpcomingHorizon] = useState<7 | 15 | 30 | 90>(() => {
+    const stored = Number(localStorage.getItem(`finance-os-upcoming-horizon-${user.id}`))
+    return ([7, 15, 30, 90].includes(stored) ? stored : 30) as 7 | 15 | 30 | 90
+  })
   const [search, setSearch] = useState('')
   const [period, setPeriod] = useState<FilterPeriod>('all')
   const [kindFilter, setKindFilter] = useState<'all' | TransactionKind>('all')
@@ -266,6 +272,7 @@ export function DashboardPage({ user }: { user: User }) {
   }, [widgetOrder, hiddenWidgets, widgetSizes])
   useEffect(() => { localStorage.setItem(preferencesStorageKey, JSON.stringify(preferences)) }, [preferences, preferencesStorageKey])
   useEffect(() => { localStorage.setItem(notificationReadStorageKey, JSON.stringify(readNotificationIds)) }, [readNotificationIds, notificationReadStorageKey])
+  useEffect(() => { localStorage.setItem(upcomingHorizonStorageKey, String(upcomingHorizon)) }, [upcomingHorizon, upcomingHorizonStorageKey])
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const applyTheme = () => {
@@ -459,6 +466,9 @@ export function DashboardPage({ user }: { user: User }) {
     computedBalance: Number(account.opening_balance) + transactions.filter(t => t.account_id === account.id).reduce((sum, t) => sum + (t.kind === 'income' ? Number(t.amount) : -Number(t.amount)), 0),
   })), [accounts, transactions])
 
+  const upcomingOccurrences = useMemo(() => projectRecurringBetween(recurringTransactions, today(), addDays(today(), upcomingHorizon)), [recurringTransactions, upcomingHorizon])
+  const projectedBalance = useMemo(() => totals.balance + upcomingOccurrences.reduce((sum, item) => sum + (item.kind === 'income' ? Number(item.amount) : -Number(item.amount)), 0), [totals.balance, upcomingOccurrences])
+
   const notifications = useMemo<FinanceNotification[]>(() => {
     const items: FinanceNotification[] = []
     const spentByCategory = new Map<string, number>()
@@ -482,11 +492,17 @@ export function DashboardPage({ user }: { user: User }) {
       else if (progress >= 0.75) items.push({ id: `goal-75-${goal.id}`, type: 'goal', title: `${goal.name} è al ${Math.round(progress * 100)}%`, message: `Ti mancano ${euro.format(Math.max(0, goal.target - goal.saved))} per raggiungerlo.`, destination: 'Obiettivi' })
       else if (progress >= 0.5) items.push({ id: `goal-50-${goal.id}`, type: 'goal', title: `${goal.name}: metà strada`, message: `Hai già accantonato ${euro.format(goal.saved)}.`, destination: 'Obiettivi' })
     }
+    const nearTerm = projectRecurringBetween(recurringTransactions, today(), addDays(today(), 3))
+    for (const occurrence of nearTerm) {
+      const days = daysBetween(today(), occurrence.transaction_date)
+      const when = days === 0 ? 'Oggi' : days === 1 ? 'Domani' : `Tra ${days} giorni`
+      items.push({ id: `recurring-due-${occurrence.id}`, type: 'info', title: `${when}: ${occurrence.description?.replace(' · previsto', '') || 'Movimento ricorrente'}`, message: `${occurrence.kind === 'income' ? 'Entrata prevista' : 'Uscita prevista'} di ${euro.format(Number(occurrence.amount))}.`, destination: 'Calendario' })
+    }
     const negativeAccounts = accountBalances.filter(account => account.computedBalance < 0)
     for (const account of negativeAccounts) items.push({ id: `negative-account-${account.id}`, type: 'account', title: `${account.name} è in negativo`, message: `Il saldo disponibile è ${euro.format(account.computedBalance)}.`, destination: 'Conti' })
     if (!items.length && transactions.length > 0) items.push({ id: `monthly-summary-${currentMonth}`, type: 'info', title: 'Situazione aggiornata', message: `Questo mese hai registrato ${monthTransactions.length} movimenti. Saldo mensile: ${euro.format(totals.savings)}.`, destination: 'Panoramica' })
     return items.slice(0, 12)
-  }, [monthTransactions, budgets, categoryMap, goals, accountBalances, transactions.length, currentMonth, totals.savings])
+  }, [monthTransactions, budgets, categoryMap, goals, accountBalances, transactions.length, currentMonth, totals.savings, recurringTransactions])
 
   function markNotificationRead(id: string) {
     setReadNotificationIds(current => current.includes(id) ? current : [...current, id])
@@ -817,6 +833,11 @@ export function DashboardPage({ user }: { user: User }) {
                 <Insight positive={accounts.length > 0} text={accounts.length > 0 ? `Hai ${accounts.length} ${accounts.length === 1 ? 'conto collegato' : 'conti collegati'} alla panoramica.` : 'Aggiungi un conto per iniziare a calcolare il patrimonio.'} />
                 <Insight positive={totals.savingsRate >= 20} text={totals.income > 0 ? `Il tasso di risparmio del mese è ${Math.round(totals.savingsRate)}%.` : 'Il tasso di risparmio apparirà dopo la prima entrata.'} />
               </div>
+            </Card></WidgetFrame>
+
+            if (widgetId === 'upcoming') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[28px] p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="section-kicker">Pianificazione</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Prossime scadenze</h2><p className="mt-2 text-sm text-slate-500">{upcomingOccurrences.length ? `${upcomingOccurrences.length} ${upcomingOccurrences.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi ${upcomingHorizon} giorni` : `Nessuna scadenza nei prossimi ${upcomingHorizon} giorni`}</p></div><div className="flex items-center gap-2"><select className="filter-field !w-auto" value={upcomingHorizon} onChange={event => setUpcomingHorizon(Number(event.target.value) as 7 | 15 | 30 | 90)} aria-label="Orizzonte prossime scadenze"><option value={7}>7 giorni</option><option value={15}>15 giorni</option><option value={30}>30 giorni</option><option value={90}>90 giorni</option></select><button onClick={() => setActive('Calendario')} className="flex items-center gap-1 text-xs font-medium text-blue-300">Calendario <ChevronRight size={15} /></button></div></div>
+              <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]"><div className="space-y-2">{upcomingOccurrences.slice(0, 7).map(item => { const days = daysBetween(today(), item.transaction_date); const label = days === 0 ? 'Oggi' : days === 1 ? 'Domani' : dateFormatter.format(new Date(`${item.transaction_date}T12:00:00`)); return <button key={item.id} onClick={() => { setCalendarMonth(new Date(`${item.transaction_date.slice(0, 7)}-01T12:00:00`)); setSelectedCalendarDate(item.transaction_date); setActive('Calendario') }} className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.055] bg-white/[0.022] p-3 text-left transition hover:border-blue-300/20 hover:bg-blue-400/[0.055]"><div className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${days <= 1 ? 'bg-amber-400/10 text-amber-300' : item.kind === 'income' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-blue-400/10 text-blue-300'}`}><CalendarDays size={17} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{item.description?.replace(' · previsto', '') || 'Movimento ricorrente'}</p><p className="mt-1 truncate text-xs text-slate-600">{label} · {accountMap[item.account_id]?.name || 'Conto'} · previsto</p></div><p className={`shrink-0 text-sm font-semibold ${item.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{item.kind === 'income' ? '+' : '−'}{euro.format(Number(item.amount))}</p></button> })}{!upcomingOccurrences.length && <EmptyState title="Nessuna scadenza imminente" description="Le ricorrenze attive compariranno qui automaticamente." />}</div><div className="rounded-[24px] border border-white/[0.055] bg-black/10 p-4"><p className="text-xs font-medium text-slate-500">Saldo previsto</p><div className="mt-5 space-y-4"><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Oggi</p><p className="mt-1 text-2xl font-semibold text-white">{euro.format(totals.balance)}</p></div><div className="h-px bg-white/[0.055]" /><div><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Tra {upcomingHorizon} giorni</p><p className={`mt-1 text-2xl font-semibold ${projectedBalance >= totals.balance ? 'text-emerald-300' : 'text-rose-300'}`}>{euro.format(projectedBalance)}</p><p className="mt-2 text-xs text-slate-600">Include solo le ricorrenze già programmate.</p></div></div></div></div>
             </Card></WidgetFrame>
 
             if (widgetId === 'accounts') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="rounded-[28px] p-5 sm:p-6">
@@ -1252,9 +1273,9 @@ function CalendarView({ month, setMonth, selectedDate, setSelectedDate, transact
             const dayExpense = dayTransactions.filter(t => t.kind === 'expense').reduce((sum, t) => sum + Number(t.amount), 0)
             const selected = selectedDate === cell.date
             return <button key={cell.key} onClick={() => setSelectedDate(cell.date!)} className={`min-h-24 overflow-hidden rounded-2xl border p-2 text-left transition sm:min-h-28 ${selected ? 'border-blue-300/35 bg-blue-400/[0.09]' : 'border-white/[0.055] bg-white/[0.018] hover:border-blue-300/18 hover:bg-white/[0.035]'}`}>
-              <div className="flex items-center justify-between"><span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-medium ${isToday(cell.date) ? 'bg-blue-400 text-slate-950' : 'text-slate-400'}`}>{cell.day}</span>{dayTransactions.length > 0 && <span className="text-[9px] text-slate-600">{dayTransactions.length}</span>}</div>
+              <div className="flex items-center justify-between"><span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-medium ${isToday(cell.date) ? 'bg-blue-400 text-slate-950' : 'text-slate-400'}`}>{cell.day}</span>{dayTransactions.length > 0 && <span className="text-[9px] text-slate-600">{dayTransactions.filter(t => t.id.startsWith('forecast-')).length ? `${dayTransactions.length} · ⏳` : dayTransactions.length}</span>}</div>
               <div className="mt-2 space-y-1">{dayIncome > 0 && <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-xs">+{shortEuro.format(dayIncome)}</p>}{dayExpense > 0 && <p className="truncate text-[10px] font-semibold text-rose-300 sm:text-xs">−{shortEuro.format(dayExpense)}</p>}</div>
-              <div className="mt-2 hidden gap-1 sm:flex">{dayTransactions.slice(0, 3).map(t => <span key={t.id} title={categoryMap[t.category_id || '']?.name || 'Senza categoria'} className="grid h-6 w-6 place-items-center rounded-lg bg-white/[0.04] text-[11px]">{categoryMap[t.category_id || '']?.icon || (t.kind === 'income' ? '↓' : '↑')}</span>)}</div>
+              <div className="mt-2 hidden gap-1 sm:flex">{dayTransactions.slice(0, 3).map(t => <span key={t.id} title={categoryMap[t.category_id || '']?.name || 'Senza categoria'} className={`grid h-6 w-6 place-items-center rounded-lg text-[11px] ${t.id.startsWith('forecast-') ? 'border border-dashed border-blue-300/25 bg-blue-400/10' : 'bg-white/[0.04]'}`}>{categoryMap[t.category_id || '']?.icon || (t.kind === 'income' ? '↓' : '↑')}</span>)}</div>
             </button>
           })}
         </div>
@@ -1263,7 +1284,7 @@ function CalendarView({ month, setMonth, selectedDate, setSelectedDate, transact
         <div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Giorno selezionato</p><h2 className="mt-1 text-xl font-semibold capitalize text-white">{new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2></div><button type="button" onClick={() => onAddMovement(selectedDate)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-blue-300/20 bg-blue-400/10 px-3 py-2 text-xs font-semibold text-blue-200 transition hover:bg-blue-400/20 focus:outline-none focus:ring-2 focus:ring-blue-400/40" aria-label={`Aggiungi un movimento per il ${selectedDate}`}><Plus size={15} />Aggiungi</button></div>
         <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-emerald-400/[0.06] p-3"><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Entrate</p><p className="mt-1 font-semibold text-emerald-300">+{shortEuro.format(selectedIncome)}</p></div><div className="rounded-2xl bg-rose-400/[0.06] p-3"><p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Uscite</p><p className="mt-1 font-semibold text-rose-300">−{shortEuro.format(selectedExpense)}</p></div></div>
         <div className="mt-4 divide-y divide-white/[0.045]">
-          {selectedTransactions.map(t => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <div key={t.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/[0.035]">{category?.icon || (t.kind === 'income' ? '↓' : '↑')}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{t.description || category?.name || 'Movimento'}</p><p className="mt-1 truncate text-xs text-slate-600">{category?.name || 'Senza categoria'} · {accountMap[t.account_id]?.name || 'Conto'}</p></div><p className={`shrink-0 text-sm font-semibold ${t.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{t.kind === 'income' ? '+' : '−'}{euro.format(Number(t.amount))}</p></div> })}
+          {selectedTransactions.map(t => { const category = t.category_id ? categoryMap[t.category_id] : undefined; return <div key={t.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/[0.035]">{category?.icon || (t.kind === 'income' ? '↓' : '↑')}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{t.description || category?.name || 'Movimento'}</p><p className="mt-1 truncate text-xs text-slate-600">{category?.name || 'Senza categoria'} · {accountMap[t.account_id]?.name || 'Conto'} · {t.id.startsWith('forecast-') ? '⏳ Previsto' : '✓ Registrato'}</p></div><p className={`shrink-0 text-sm font-semibold ${t.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{t.kind === 'income' ? '+' : '−'}{euro.format(Number(t.amount))}</p></div> })}
           {!selectedTransactions.length && <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onAddMovement(selectedDate) }} className="mt-1 block w-full cursor-pointer rounded-[24px] text-left transition hover:bg-white/[0.035] focus:outline-none focus:ring-2 focus:ring-blue-400/40" aria-label={`Aggiungi un movimento per il ${selectedDate}`}><EmptyState title="Nessun movimento" description="Premi il + oppure il pulsante Aggiungi per registrare un movimento in questa data." /></button>}
         </div>
       </Card>
@@ -1850,6 +1871,38 @@ function InvestmentsView({ assets, setAssets, notify }: { assets: InvestmentAsse
 
 function recurrenceLabel(frequency: Exclude<RecurrenceFrequency, 'none'>) {
   return frequency === 'weekly' ? 'Ogni settimana' : frequency === 'monthly' ? 'Ogni mese' : 'Ogni anno'
+}
+
+function addDays(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+function daysBetween(start: string, end: string) {
+  return Math.max(0, Math.round((new Date(`${end}T12:00:00`).getTime() - new Date(`${start}T12:00:00`).getTime()) / 86400000))
+}
+
+function projectRecurringBetween(rules: RecurringTransaction[], startDate: string, endDate: string): Transaction[] {
+  const rows: Transaction[] = []
+  for (const rule of rules) {
+    let date = rule.next_run_date
+    let guard = 0
+    while (date <= endDate && guard < 400) {
+      if (date >= startDate && (!rule.end_date || date <= rule.end_date)) rows.push({ id: `forecast-${rule.id}-${date}`, user_id: rule.user_id, account_id: rule.account_id, category_id: rule.category_id, kind: rule.kind, amount: rule.amount, description: `${rule.description || 'Movimento ricorrente'} · previsto`, transaction_date: date, created_at: rule.created_at, updated_at: rule.updated_at })
+      date = addRecurrenceDate(date, rule.frequency)
+      guard += 1
+    }
+  }
+  return rows.sort((a, b) => a.transaction_date.localeCompare(b.transaction_date))
+}
+
+function addRecurrenceDate(date: string, frequency: Exclude<RecurrenceFrequency, 'none'>) {
+  const value = new Date(`${date}T12:00:00`)
+  if (frequency === 'weekly') value.setDate(value.getDate() + 7)
+  if (frequency === 'monthly') value.setMonth(value.getMonth() + 1)
+  if (frequency === 'yearly') value.setFullYear(value.getFullYear() + 1)
+  return value.toISOString().slice(0, 10)
 }
 
 function projectRecurringForMonth(rules: RecurringTransaction[], monthKey: string): Transaction[] {

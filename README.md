@@ -18,3 +18,7 @@ Carica il progetto su Vercel come nelle versioni precedenti.
 - Pannello notifiche con collegamenti alle sezioni interessate.
 - Avvisi automatici per budget, obiettivi e conti in negativo.
 - Stato letto/non letto salvato localmente per utente.
+
+
+## v2.7.0 — Prossime scadenze
+Nuovo widget Home con scadenze ricorrenti, saldo previsto, collegamento al calendario e notifiche imminenti. Non richiede nuove migration.
