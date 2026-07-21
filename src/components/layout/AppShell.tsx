@@ -57,13 +57,13 @@ const navigation = [
 ]
 
 function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (value: string) => void }) {
-  return <>
-    <div className="flex items-center gap-3 px-3 py-2"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-400 text-slate-950 shadow-lg shadow-blue-500/10"><CircleDollarSign size={23} strokeWidth={2.2} /></div><div><p className="font-semibold tracking-tight text-white">Finance OS</p><p className="text-xs text-slate-500">Patrimonio personale</p></div></div>
-    <nav className="mt-7 space-y-1">
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex shrink-0 items-center gap-3 px-3 py-2"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-400 text-slate-950 shadow-lg shadow-blue-500/10"><CircleDollarSign size={23} strokeWidth={2.2} /></div><div><p className="font-semibold tracking-tight text-white">Finance OS</p><p className="text-xs text-slate-500">Patrimonio personale</p></div></div>
+    <nav className="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.22)_transparent]">
       {navigation.map(({ label, icon: Icon }) => { const isActive = active === label; return <button key={label} type="button" onClick={() => onNavigate(label)} className={`group relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm transition ${isActive ? 'bg-blue-400/10 text-blue-200' : 'text-slate-400 hover:bg-white/[0.035] hover:text-slate-100'}`}>{isActive && <span className="absolute left-0 h-5 w-0.5 rounded-full bg-blue-300" />}<Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} /><span className="font-medium">{label}</span></button> })}
     </nav>
-    <div className="mt-auto border-t border-white/[0.055] pt-5"><button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v2.8.0</div><p className="mt-2 text-xs leading-5 text-slate-500">Esportazione CSV, Excel e report PDF.</p></div></div>
-  </>
+    <div className="mt-4 shrink-0 border-t border-white/[0.055] pt-4"><button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v2.8.2</div><p className="mt-2 text-xs leading-5 text-slate-500">Esportazione CSV, Excel e report PDF.</p></div></div>
+  </div>
 }
 
 type Props = {

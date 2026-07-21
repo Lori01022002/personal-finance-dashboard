@@ -1,0 +1,10 @@
+FINANCE OS v2.8.2 - FIX VOCE ESPORTA NEL MENU
+
+Correzione effettuata:
+- La voce "Esporta" era già presente, ma il menu laterale poteva tagliare alcune voci sugli schermi con altezza ridotta.
+- Il blocco di navigazione ora scorre verticalmente su desktop e mobile.
+- Logo e area Impostazioni restano fissi; tutte le voci del menu rimangono raggiungibili.
+- Versione visualizzata aggiornata a v2.8.2.
+
+Verifica tecnica:
+- Build di produzione completata correttamente con npm run build.
