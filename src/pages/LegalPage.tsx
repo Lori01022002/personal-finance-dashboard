@@ -30,7 +30,7 @@ const content = {
       ['Email', 'support@velior.app'],
       ['Tempi di risposta', 'Durante la fase di test le richieste vengono gestite appena possibile.'],
       ['Cancellazione account', 'Puoi avviare la cancellazione da Profilo e sicurezza → Elimina account.'],
-      ['Versione', 'Velior 2.11.0 – Base iOS']
+      ['Versione', 'Velior 2.10.0 – Presenza pubblica']
     ]
   },
   'account-delete': {

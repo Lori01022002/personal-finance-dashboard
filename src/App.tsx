@@ -5,7 +5,6 @@ import { AuthPage } from './pages/AuthPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LegalPage } from './pages/LegalPage'
 import { LandingPage } from './pages/LandingPage'
-import { configureNativeApp, isNativeApp } from './lib/native'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -13,7 +12,6 @@ export default function App() {
   const [passwordRecovery, setPasswordRecovery] = useState(false)
 
   useEffect(() => {
-    void configureNativeApp()
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
@@ -22,8 +20,7 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  const browserPath = window.location.pathname.replace(/\/+$/, '') || '/'
-  const path = isNativeApp && browserPath === '/' ? '/app' : browserPath
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
   if (path === '/privacy' || path === '/terms' || path === '/support' || path === '/account-delete') {
     return <LegalPage page={(path === '/account-delete' ? 'account-delete' : path.slice(1)) as 'privacy' | 'terms' | 'support' | 'account-delete'} />
   }
