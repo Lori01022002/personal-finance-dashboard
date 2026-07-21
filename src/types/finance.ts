@@ -31,7 +31,6 @@ export type Transaction = {
   account_id: string
   category_id: string | null
   kind: TransactionKind
-  currency?: string
   amount: number
   description: string | null
   transaction_date: string

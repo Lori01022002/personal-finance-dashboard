@@ -1,0 +1,10 @@
+VELIOR v2.8.8 — VALUTE COLLEGATE AI CONTI
+
+Modifiche:
+- rimosso il box “Aggiungi conto” dalla pagina Movimenti;
+- rimossa la scelta manuale della valuta nei movimenti;
+- la valuta del movimento deriva sempre dal conto selezionato;
+- eliminati gli inserimenti nel campo transactions.currency, risolvendo l’errore di schema cache;
+- la valuta dei conti resta modificabile nella pagina Conti.
+
+Non è necessaria una nuova migration per transactions.currency. È sufficiente che accounts.currency esista, come previsto dalla migration multivaluta v2.8.7.
