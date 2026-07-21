@@ -1,7 +1,7 @@
 {
   "name": "personal-finance-os",
   "private": true,
-  "version": "2.7.3",
+  "version": "2.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.52.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.8",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^5.7.284",
     "react": "^18.3.1",

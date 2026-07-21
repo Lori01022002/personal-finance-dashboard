@@ -1,0 +1,11 @@
+FINANCE OS v2.8.0 - ESPORTAZIONE DATI E REPORT
+
+Novità:
+- Nuova voce Esporta nel menu laterale.
+- Filtri per intervallo di date, conto e categoria.
+- Esportazione CSV compatibile con Excel.
+- Esportazione Excel in formato .xls.
+- Report PDF con riepilogo e tabella dei movimenti.
+- Totali filtrati per entrate, uscite e saldo.
+
+Non sono necessarie nuove query SQL su Supabase.
