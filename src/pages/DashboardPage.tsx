@@ -13,8 +13,8 @@ import { FinanceLane } from '../components/FinanceLane'
 import { QuickStat } from '../components/QuickStat'
 import { TransactionItem } from '../components/TransactionItem'
 import { EmptyState } from '../components/EmptyState'
-import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist'
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = pdfWorker
 

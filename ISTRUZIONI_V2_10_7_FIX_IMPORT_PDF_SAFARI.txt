@@ -1,0 +1,7 @@
+VELIOR v2.10.7 — FIX IMPORTAZIONE PDF SU SAFARI
+
+Correzione applicata:
+- PDF.js ora usa la build legacy compatibile con Safari/iPhone.
+- Risolto l’errore “undefined is not a function” durante il caricamento di PDF.
+- Nessuna modifica alla logica di importazione, OCR, Supabase o notifiche.
+- Build di produzione verificata con successo.
