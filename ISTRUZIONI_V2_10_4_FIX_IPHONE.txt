@@ -1,0 +1,14 @@
+Velior v2.10.4 — correzioni layout iPhone
+
+Base: velior-v2.10.3-email-sicurezza-accesso(1).zip
+
+Correzioni:
+- barra superiore adattata agli schermi stretti di iPhone;
+- avatar, campanella, ricerca e menu non fuoriescono più dal viewport;
+- eliminato lo scorrimento orizzontale involontario;
+- card e contenuti limitati correttamente alla larghezza dello schermo;
+- campi data corretti per Safari/iOS;
+- etichetta versione aggiornata a v2.10.4.
+
+Nessuna modifica alle funzioni email di sicurezza, valute, esportazione o Supabase.
+Build di produzione verificata con successo.

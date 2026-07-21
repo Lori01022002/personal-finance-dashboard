@@ -875,14 +875,14 @@ export function DashboardPage({ user }: { user: User }) {
   const greeting = new Date().getHours() < 13 ? 'Buongiorno' : new Date().getHours() < 19 ? 'Buon pomeriggio' : 'Buonasera'
 
   return <AppShell userEmail={user.email} userName={[profile.first_name, profile.last_name].filter(Boolean).join(' ')} initials={([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || user.email?.slice(0, 2) || 'FO').toUpperCase()} avatarUrl={avatarUrl} onOpenProfile={() => setActive('Profilo')} onOpenSettings={() => setActive('Impostazioni')} showNotifications={preferences.showNotifications} notifications={notifications} readNotificationIds={readNotificationIds} onMarkNotificationRead={markNotificationRead} onMarkAllNotificationsRead={markAllNotificationsRead} onSignOut={() => supabase.auth.signOut()} search={search} onSearchChange={setSearch} searchResults={globalSearchResults} onSearchResultSelect={openGlobalSearchResult} active={active} onNavigate={setActive}>
-    <div className="mx-auto max-w-[1480px] animate-page-enter">
+    <div className="mx-auto min-w-0 max-w-[1480px] animate-page-enter">
       {error && <div role="alert" className="relative z-20 mb-5 flex items-center justify-between gap-4 rounded-2xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"><span className="min-w-0 flex-1">{error}</span><button type="button" aria-label="Chiudi messaggio di errore" title="Chiudi" onClick={() => setError('')} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-rose-200 transition hover:bg-rose-400/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-300/50"><X size={17} /></button></div>}
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
 
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.8.9</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.10.4</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
