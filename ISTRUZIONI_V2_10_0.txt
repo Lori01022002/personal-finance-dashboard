@@ -1,0 +1,15 @@
+VELIOR v2.10.0 — PRESENZA PUBBLICA
+
+Novità:
+- Landing page pubblica su /
+- Applicazione su /app
+- Pagine Privacy, Termini, Supporto e Cancellazione account
+- Metadati base per motori di ricerca e condivisioni
+- Layout responsive per telefono e desktop
+
+Dopo il deploy:
+1. Apri il dominio principale: vedrai la landing page.
+2. Premi Accedi o Inizia gratuitamente: verrai portato su /app.
+3. Verifica /privacy, /terms, /support e /account-delete.
+
+Nota: support@velior.app e privacy@velior.app restano indirizzi provvisori da sostituire prima della pubblicazione.

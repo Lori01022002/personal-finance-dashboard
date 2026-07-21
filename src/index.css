@@ -193,3 +193,9 @@ html[data-theme="light"] .category-tab-income.is-active {
   color: #047857;
   box-shadow: inset 0 0 0 1px #6ee7b7;
 }
+
+
+/* Velior v2.10.0 — public landing page */
+.landing-page { color-scheme: light; }
+.landing-page * { scroll-margin-top: 5rem; }
+.landing-page a { text-decoration: none; }

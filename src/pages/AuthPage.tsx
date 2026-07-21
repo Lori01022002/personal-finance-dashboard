@@ -75,7 +75,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
     setLoading(true)
     setMessage('')
 
-    const redirectTo = `${window.location.origin}/`
+    const redirectTo = `${window.location.origin}/app`
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
 
     setLoading(false)
