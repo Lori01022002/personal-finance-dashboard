@@ -1,0 +1,26 @@
+VELIOR v2.10.3 — EMAIL DI SICUREZZA DOPO L'ACCESSO
+
+Questa versione invoca una Supabase Edge Function dopo ogni login riuscito.
+L'email viene inviata al primo accesso da un dispositivo/browser e poi di nuovo
+se lo stesso dispositivo non viene usato per almeno 30 giorni.
+
+CONFIGURAZIONE OBBLIGATORIA SU SUPABASE
+
+1. Apri Supabase > SQL Editor.
+2. Incolla ed esegui: supabase/login_security_v2_10_3.sql
+3. Crea un account Resend e verifica il dominio mittente.
+4. In Supabase > Edge Functions > Secrets aggiungi:
+   RESEND_API_KEY = la chiave API Resend
+   SECURITY_EMAIL_FROM = Velior <security@tuodominio.it>
+5. Crea una nuova Edge Function chiamata esattamente:
+   login-security-email
+6. Copia nella funzione il contenuto di:
+   supabase/functions/login-security-email/index.ts
+7. Pubblica la funzione lasciando attiva la verifica JWT.
+
+IMPORTANTE
+- Non inserire RESEND_API_KEY nel file .env di Vite o su GitHub.
+- La chiave deve stare soltanto nei Secrets delle Edge Functions di Supabase.
+- L'accesso all'app non viene bloccato se il servizio email è temporaneamente fuori uso.
+- Per provare di nuovo la mail dallo stesso browser prima di 30 giorni, elimina la
+  relativa riga dalla tabella public.login_security_events nel Table Editor.

@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { notifySuccessfulLogin } from '../lib/loginSecurity'
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
 
@@ -41,7 +42,14 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
     const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword })
 
     setLoading(false)
-    if (error) setMessage(error.message)
+    if (error) {
+      setMessage(error.message)
+      return
+    }
+
+    // Non attendiamo l'invio: l'utente entra subito nell'app anche se il
+    // servizio email è temporaneamente indisponibile.
+    void notifySuccessfulLogin()
   }
 
   async function handleSignup(event: FormEvent<HTMLFormElement>) {
