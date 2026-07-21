@@ -1,0 +1,13 @@
+FINANCE OS v2.8.3 — CATEGORIE PERSONALIZZATE
+
+NOVITÀ
+- Nuova voce "Categorie" nel menu laterale.
+- Creazione di categorie personali per entrate e uscite.
+- Scelta di nome, emoji/icona e colore.
+- Modifica ed eliminazione delle sole categorie personali.
+- Le categorie predefinite restano protette.
+- Le nuove categorie appaiono subito in Movimenti, Importa, Budget, Statistiche ed Esporta.
+- Eliminando una categoria già utilizzata, i movimenti e le ricorrenze restano salvati ma diventano "Senza categoria".
+
+INSTALLAZIONE
+Caricare l'intera cartella su Vercel come nelle versioni precedenti. Non sono necessarie nuove migration: la funzione utilizza la tabella categories già esistente.

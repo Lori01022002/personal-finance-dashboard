@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, CalendarDays, ChevronDown, CircleDollarSign, CreditCard, FileBarChart, Gauge, LogOut, Menu,
   PiggyBank, Search, Settings, Target, TrendingUp, UserRound, WalletCards, X, Upload, LifeBuoy, Shield,
-  ArrowDownLeft, ArrowUpRight, FolderSearch, Landmark, CheckCheck, CircleAlert, Info, Sparkles, Download,
+  ArrowDownLeft, ArrowUpRight, FolderSearch, Landmark, CheckCheck, CircleAlert, Info, Sparkles, Download, Tags,
 } from 'lucide-react'
 
 export type GlobalSearchResult = {
@@ -50,6 +50,7 @@ const navigation = [
   { label: 'Calendario', icon: CalendarDays },
   { label: 'Importa', icon: Upload },
   { label: 'Esporta', icon: Download },
+  { label: 'Categorie', icon: Tags },
   { label: 'Budget', icon: PiggyBank },
   { label: 'Investimenti', icon: TrendingUp },
   { label: 'Obiettivi', icon: Target },
@@ -62,7 +63,7 @@ function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (v
     <nav className="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.22)_transparent]">
       {navigation.map(({ label, icon: Icon }) => { const isActive = active === label; return <button key={label} type="button" onClick={() => onNavigate(label)} className={`group relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm transition ${isActive ? 'bg-blue-400/10 text-blue-200' : 'text-slate-400 hover:bg-white/[0.035] hover:text-slate-100'}`}>{isActive && <span className="absolute left-0 h-5 w-0.5 rounded-full bg-blue-300" />}<Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} /><span className="font-medium">{label}</span></button> })}
     </nav>
-    <div className="mt-4 shrink-0 border-t border-white/[0.055] pt-4"><button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v2.8.2</div><p className="mt-2 text-xs leading-5 text-slate-500">Esportazione CSV, Excel e report PDF.</p></div></div>
+    <div className="mt-4 shrink-0 border-t border-white/[0.055] pt-4"><button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Finance OS v2.8.3</div><p className="mt-2 text-xs leading-5 text-slate-500">Categorie personalizzate e gestione completa.</p></div></div>
   </div>
 }
 
