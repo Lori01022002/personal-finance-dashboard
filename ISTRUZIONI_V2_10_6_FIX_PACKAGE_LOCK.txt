@@ -1,0 +1,3 @@
+Velior v2.10.6
+Correzione del package-lock.json: rimosso il riferimento inesistente a baseline-browser-mapping 2.10.54 e sostituito con la versione pubblicata 2.10.43.
+Nessuna modifica al codice o al layout dell'app.
