@@ -1604,26 +1604,34 @@ function cleanPdfDescription(line: string) {
     .trim()
 }
 
-async function extractPdfLines(file: File) {
+type PdfExtractedLine = {
+  page: number
+  y: number
+  text: string
+  parts: { x: number; text: string }[]
+}
+
+async function extractPdfLines(file: File): Promise<PdfExtractedLine[]> {
   const buffer = await file.arrayBuffer()
   const pdf = await getDocument({ data: buffer }).promise
-  const lines: string[] = []
+  const lines: PdfExtractedLine[] = []
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber)
     const content = await page.getTextContent()
     const items = content.items
       .filter((item): item is any => 'str' in item && Boolean(item.str?.trim()))
       .map((item: any) => ({ text: String(item.str).trim(), x: Number(item.transform?.[4] || 0), y: Number(item.transform?.[5] || 0) }))
-      .sort((a, b) => Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x)
+      .sort((a, b) => Math.abs(b.y - a.y) > 2.2 ? b.y - a.y : a.x - b.x)
     const rows: { y: number; parts: { x: number; text: string }[] }[] = []
     for (const item of items) {
-      const row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 3)
+      const row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 2.2)
       if (row) row.parts.push({ x: item.x, text: item.text })
       else rows.push({ y: item.y, parts: [{ x: item.x, text: item.text }] })
     }
     rows.sort((a, b) => b.y - a.y).forEach(row => {
-      const text = row.parts.sort((a, b) => a.x - b.x).map(part => part.text).join(' ').replace(/\s+/g, ' ').trim()
-      if (text) lines.push(text)
+      const parts = row.parts.sort((a, b) => a.x - b.x)
+      const text = parts.map(part => part.text).join(' ').replace(/\s+/g, ' ').trim()
+      if (text) lines.push({ page: pageNumber, y: row.y, text, parts })
     })
   }
   return lines
@@ -1637,7 +1645,6 @@ function parsePdfRows(lines: string[], categories: Category[]) {
     if (!date) return
     const tokens = [...line.matchAll(amountRegex)].map(match => parsePdfAmountToken(match[0])).filter(Boolean) as { raw: string; value: number; signed: number }[]
     if (!tokens.length) return
-    // In molti estratti l'ultimo importo è il saldo; quando ce ne sono almeno due usiamo il penultimo.
     const amountToken = tokens.length >= 2 ? tokens[tokens.length - 2] : tokens[tokens.length - 1]
     if (!amountToken || !Number.isFinite(amountToken.value) || amountToken.value === 0) return
     const kind = inferPdfKind(line, amountToken.signed)
@@ -1652,6 +1659,85 @@ function parsePdfRows(lines: string[], categories: Category[]) {
       selected: true,
     })
   })
+  return parsed
+}
+
+function pdfColumnText(line: PdfExtractedLine, minX: number, maxX: number) {
+  return line.parts.filter(part => part.x >= minX && part.x < maxX).map(part => part.text).join(' ').replace(/\s+/g, ' ').trim()
+}
+
+function pdfColumnAmount(line: PdfExtractedLine, minX: number, maxX: number) {
+  const text = pdfColumnText(line, minX, maxX)
+  const matches = text.match(/\d{1,3}(?:[.\s]\d{3})*,\d{2}/g)
+  if (!matches?.length) return null
+  const value = parseCsvAmount(matches[matches.length - 1])
+  return Number.isFinite(value) ? Math.abs(value) : null
+}
+
+function cleanUniCreditDescription(value: string) {
+  return value
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:Data|Valuta|Descrizione|Uscite|Entrate)\s+/i, '')
+    .replace(/\s+(?:UniCredit SpA|LCC0EC).*$/i, '')
+    .trim()
+}
+
+function parseUniCreditPdfRows(lines: PdfExtractedLine[], categories: Category[]) {
+  const datePattern = /^\d{2}\.\d{2}\.\d{2}$/
+  const candidates = lines
+    .map((line, index) => ({ line, index, dateText: line.parts.find(part => part.x < 85 && datePattern.test(part.text))?.text || '' }))
+    .filter(candidate => candidate.dateText)
+  const parsed: ImportRow[] = []
+
+  candidates.forEach((candidate, transactionIndex) => {
+    const { line, index, dateText } = candidate
+    const next = candidates[transactionIndex + 1]
+    const nextIndex = next?.index ?? lines.length
+    const previous = lines[index - 1]
+    const descriptionLines: string[] = []
+
+    // Nei PDF UniCredit la prima riga della causale è spesso 4 px sopra la riga con data e importo.
+    if (previous && previous.page === line.page && Math.abs(previous.y - line.y) <= 6.5) {
+      const previousDescription = pdfColumnText(previous, 120, 455)
+      if (previousDescription && !/^(Data|Valuta|Descrizione|Uscite|Entrate)$/i.test(previousDescription)) descriptionLines.push(previousDescription)
+    }
+
+    const sameRowDescription = pdfColumnText(line, 120, 455)
+    if (sameRowDescription) descriptionLines.push(sameRowDescription)
+
+    const continuationEnd = next ? Math.max(index + 1, nextIndex - 1) : nextIndex
+    for (let cursor = index + 1; cursor < continuationEnd; cursor += 1) {
+      const continuation = lines[cursor]
+      if (continuation.page !== line.page) break
+      const text = pdfColumnText(continuation, 120, 455)
+      if (!text) continue
+      if (/^(Data|Valuta|Descrizione|Uscite|Entrate)$/i.test(text)) continue
+      descriptionLines.push(text)
+    }
+
+    const description = cleanUniCreditDescription(descriptionLines.join(' '))
+    if (!description) return
+    if (/SALDO (?:INIZIALE|FINALE)|COMPETENZE \(INTERESSI\/ONERI\)|ELEMENTI PER IL CONTEGGIO|TOTALE SPESE/i.test(description)) return
+
+    const expenseAmount = pdfColumnAmount(line, 455, 515)
+    const incomeAmount = pdfColumnAmount(line, 515, 590)
+    const amount = incomeAmount ?? expenseAmount
+    if (!amount || amount <= 0) return
+    const kind: TransactionKind = incomeAmount != null ? 'income' : 'expense'
+    const date = parsePdfDate(dateText)
+    if (!date) return
+
+    parsed.push({
+      id: `unicredit-${line.page}-${transactionIndex}-${date}-${amount}`,
+      date,
+      description,
+      amount,
+      kind,
+      category_id: suggestCategory(description, kind, categories),
+      selected: true,
+    })
+  })
+
   return parsed
 }
 
@@ -1844,11 +1930,12 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
         parsed = parsePdfRows(lines, categories)
       } else if (isPdf) {
         const lines = await extractPdfLines(file)
-        const allText = lines.join(' ')
+        const allText = lines.map(line => line.text).join(' ')
         if (allText.trim() && lines.length > 3) {
           setFileType('pdf')
-          setDetectedBank(detectPdfBank(allText))
-          parsed = parsePdfRows(lines, categories)
+          const bank = detectPdfBank(allText)
+          setDetectedBank(bank)
+          parsed = bank === 'UniCredit' ? parseUniCreditPdfRows(lines, categories) : parsePdfRows(lines.map(line => line.text), categories)
         }
         if (!parsed.length) {
           setFileType('ocr')
@@ -1878,7 +1965,7 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
     <div className="mb-6"><p className="section-kicker">Importazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Importa estratto conto</h1><p className="mt-2 text-sm text-slate-500">Carica PDF, CSV, screenshot o foto, controlla i movimenti riconosciuti e conferma solo quelli corretti.</p></div>
     {!accounts.length ? <Card className="rounded-[30px] p-8"><EmptyState title="Prima crea un conto" description="L'importazione ha bisogno di un conto di destinazione. Crealo dalla pagina Movimenti e poi torna qui." /></Card> : <div className="space-y-5">
       <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /><ImageIcon size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli PDF, CSV o immagine'}</p><p className="mt-1 text-xs text-slate-500">PDF digitali o scansionati, CSV, PNG e JPG</p><input type="file" accept=".pdf,.csv,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,image/*" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'ocr' ? <ScanLine size={17} className="mb-2 text-blue-300" /> : fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}{parsing && fileType === 'ocr' && <div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.04] p-4"><div className="flex items-center justify-between text-xs"><span className="text-blue-200">{ocrStatus || 'OCR in corso…'}</span><span className="text-slate-500">{ocrProgress}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-blue-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div></div>}<p className="mt-4 text-[11px] leading-5 text-slate-600">L’OCR viene eseguito nel browser: il documento non viene inviato a servizi esterni. Per risultati migliori usa immagini dritte, nitide e ben illuminate.</p></Card>
-      {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima {fileType.toUpperCase()}</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2><div className="mt-2 flex flex-wrap gap-2 text-[11px]">{duplicateCount > 0 && <span className="rounded-lg bg-amber-400/[0.08] px-2.5 py-1 text-amber-200">{duplicateCount} duplicati esclusi</span>}{learnedCount > 0 && <span className="rounded-lg bg-blue-400/[0.08] px-2.5 py-1 text-blue-200">{learnedCount} categorie ricordate</span>}</div></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[880px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px_44px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span><span></span></div>{rows.map(row => <div key={row.id} className={`grid grid-cols-[44px_120px_1fr_130px_180px_44px] items-center gap-3 border-b border-white/[0.045] px-2 py-3 ${row.duplicate ? 'opacity-55' : ''}`}><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><div><input className="filter-field" value={row.description} onChange={event => updateDescription(row, event.target.value)} />{row.duplicate && <span className="mt-1 block text-[10px] font-medium text-amber-300">Già presente sul conto</span>}{row.learned && !row.duplicate && <span className="mt-1 block text-[10px] font-medium text-blue-300">Categoria ricordata</span>}</div><div><input type="text" inputMode="decimal" aria-label={`Importo ${row.description}`} className={`filter-field font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`} value={`${row.kind === 'income' ? '' : '-'}${row.amount.toFixed(2).replace('.', ',')}`} onChange={event => updateAmount(row, event.target.value)} /><span className="mt-1 block text-[10px] text-slate-600">Usa il segno − per un’uscita</span></div><select className="filter-field" value={row.category_id} onChange={event => updateCategory(row, event.target.value)}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select><button type="button" aria-label={`Rimuovi ${row.description}`} title="Rimuovi movimento" onClick={() => setRows(current => current.filter(item => item.id !== row.id))} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.06] text-rose-300 transition hover:bg-rose-400/[0.12]"><Trash2 size={17} /></button></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap items-center gap-3"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button type="button" onClick={() => setRows([])} className="inline-flex items-center gap-2 text-sm font-medium text-rose-300 transition hover:text-rose-200"><Trash2 size={15} />Svuota anteprima</button></div><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button></div></Card>}
+      {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima {fileType.toUpperCase()}</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2><div className="mt-2 flex flex-wrap gap-2 text-[11px]">{duplicateCount > 0 && <span className="rounded-lg bg-amber-400/[0.08] px-2.5 py-1 text-amber-200">{duplicateCount} duplicati esclusi</span>}{learnedCount > 0 && <span className="rounded-lg bg-blue-400/[0.08] px-2.5 py-1 text-blue-200">{learnedCount} categorie ricordate</span>}</div></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[880px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px_44px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span><span></span></div>{rows.map(row => <div key={row.id} className={`grid grid-cols-[44px_120px_1fr_130px_180px_44px] items-center gap-3 border-b border-white/[0.045] px-2 py-3 ${row.duplicate ? 'opacity-55' : ''}`}><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><div><input className="filter-field" value={row.description} onChange={event => updateDescription(row, event.target.value)} />{row.duplicate && <span className="mt-1 block text-[10px] font-medium text-amber-300">Già presente sul conto</span>}{row.learned && !row.duplicate && <span className="mt-1 block text-[10px] font-medium text-blue-300">Categoria ricordata</span>}</div><div><input type="text" inputMode="decimal" aria-label={`Importo ${row.description}`} className={`filter-field font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`} value={`${row.kind === 'income' ? '' : '-'}${row.amount.toFixed(2).replace('.', ',')}`} onChange={event => updateAmount(row, event.target.value)} /><span className="mt-1 block text-[10px] text-slate-600">Usa il segno − per un’uscita</span></div><select className="filter-field" value={row.category_id} onChange={event => updateCategory(row, event.target.value)}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select><button type="button" aria-label={`Rimuovi ${row.description}`} title="Rimuovi movimento" onClick={() => setRows(current => current.filter(item => item.id !== row.id))} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.06] text-rose-300 transition hover:bg-rose-400/[0.12]"><Trash2 size={17} /></button></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap items-center gap-3"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button type="button" onClick={() => { setRows([]); setFileName(''); setFileType(''); setDetectedBank(''); setParseError(''); setOcrProgress(0); setOcrStatus('') }} className="inline-flex items-center gap-2 text-sm font-medium text-rose-300 transition hover:text-rose-200"><Trash2 size={15} />Svuota anteprima</button></div><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button></div></Card>}
     </div>}
   </>
 }

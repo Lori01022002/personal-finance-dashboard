@@ -1,0 +1,11 @@
+VELIOR v2.10.12 — PARSER UNICREDIT
+
+Novità:
+- riconoscimento strutturato delle colonne Data, Descrizione, Uscite ed Entrate nei PDF UniCredit;
+- descrizioni complete su più righe;
+- entrate e uscite lette dalla colonna corretta;
+- esclusione di saldo iniziale, saldo finale e sezioni riepilogative;
+- Svuota anteprima cancella anche nome file, banca rilevata e stato del caricamento;
+- categorie proposte restano modificabili.
+
+Nessuna modifica a Supabase o alle funzioni già presenti.
