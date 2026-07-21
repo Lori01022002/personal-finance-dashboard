@@ -89,7 +89,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: { initial
           {mode !== 'reset' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />}
           {mode !== 'forgot' && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="password" placeholder={mode === 'reset' ? 'Nuova password' : 'Password'} value={password} onChange={e => setPassword(e.target.value)} />}
           {(mode === 'signup' || mode === 'reset') && <input className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" type="password" placeholder="Conferma password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />}
-          <button onClick={submit} disabled={loading} className="w-full rounded-xl bg-blue-400 px-4 py-3 font-medium text-slate-950 disabled:opacity-50">
+          <button onClick={submit} disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
             {loading ? 'Attendi…' : mode === 'login' ? 'Accedi' : mode === 'signup' ? 'Registrati' : mode === 'forgot' ? 'Invia link di recupero' : 'Aggiorna password'}
           </button>
           {message && <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">{message}</p>}

@@ -149,3 +149,13 @@ html[data-theme="light"] .auth-card .text-slate-100,
 html[data-theme="light"] .auth-card .text-white { color: #f8fafc !important; }
 html[data-theme="light"] .auth-card .text-slate-400 { color: #cbd5e1 !important; }
 html[data-theme="light"] .auth-card .text-blue-300 { color: #60a5fa !important; }
+
+/* Finance OS v2.7.4 — auth submit contrast */
+.auth-card .auth-submit,
+html[data-theme="light"] .auth-card .auth-submit {
+  background: #60a5fa !important;
+  color: #07111f !important;
+  -webkit-text-fill-color: #07111f !important;
+}
+.auth-card .auth-submit:hover { background: #93c5fd !important; }
+.auth-card .auth-submit:disabled { color: #07111f !important; opacity: .55; }
