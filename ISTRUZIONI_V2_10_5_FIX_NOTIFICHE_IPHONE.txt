@@ -1,0 +1,12 @@
+VELIOR v2.10.5 - FIX PANNELLO NOTIFICHE IPHONE
+
+Modifica eseguita sulla v2.10.4 funzionante.
+
+Correzione:
+- su iPhone il pannello notifiche ora usa margini fissi rispetto allo schermo;
+- non viene più tagliato sul lato sinistro;
+- resta sotto la barra superiore;
+- l'altezza massima si adatta allo schermo;
+- da tablet/desktop mantiene il comportamento precedente, ancorato alla campanella.
+
+Nessuna modifica a database, Supabase, Resend, valute o logica delle notifiche.
