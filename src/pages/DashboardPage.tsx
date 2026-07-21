@@ -1324,7 +1324,7 @@ function ProfileView({ userEmail, userId, createdAt, lastSignInAt, profile, setP
         </Card>
         <Card className="rounded-[30px] border-rose-400/20 p-5 sm:p-6">
           <div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-400/10 text-rose-300"><AlertTriangle size={20} /></div><div><p className="section-kicker text-rose-300/70">Zona pericolosa</p><h2 className="mt-1 text-xl font-semibold text-white">Elimina account</h2><p className="mt-2 text-xs leading-5 text-slate-500">Elimina definitivamente account, conti, movimenti, categorie e dati associati. L’operazione non può essere annullata.</p></div></div>
-          <button type="button" disabled={saving} onClick={() => void onDeleteAccount()} className="mt-5 w-full rounded-xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/15 disabled:opacity-50">Elimina definitivamente l’account</button>
+          <button type="button" disabled={saving} onClick={() => void onDeleteAccount()} className="mt-5 w-full rounded-xl border border-red-700 bg-red-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-red-300 disabled:bg-red-200 disabled:text-red-800 disabled:opacity-100">Elimina definitivamente l’account</button>
         </Card>
       </div>
     </div>
