@@ -1,0 +1,16 @@
+FINANCE OS v2.6.0 — MOVIMENTI RICORRENTI
+
+1. Prima del deploy, apri Supabase > SQL Editor.
+2. Apri il file supabase/recurring_v2_6.sql incluso nello ZIP.
+3. Copia tutto il contenuto, incollalo nello SQL Editor e premi Run.
+4. Attendi il messaggio "Success. No rows returned".
+5. Pubblica il progetto su Vercel come per le versioni precedenti.
+
+Cosa cambia:
+- Nel modulo Nuovo movimento puoi scegliere: non ripetere, ogni settimana, ogni mese o ogni anno.
+- Puoi impostare una data finale opzionale.
+- La prima operazione viene registrata subito; le successive vengono create automaticamente quando arriva la data.
+- Le occorrenze future vengono mostrate nel calendario con la dicitura "previsto".
+- Nella pagina Movimenti compare l'elenco delle ricorrenze attive, che puoi disattivare senza eliminare i movimenti già registrati.
+
+La migration è non distruttiva e non cancella conti, movimenti, categorie o profilo.
