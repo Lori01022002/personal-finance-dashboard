@@ -1,0 +1,24 @@
+VELIOR v2.10.10 CLEAN VERCEL
+
+Base: v2.10.9, quindi mantiene:
+- layout iPhone corretto
+- pannello notifiche iPhone corretto
+- email di sicurezza accesso
+- valute automatiche
+- importazione PDF compatibile
+- eliminazione righe dall'anteprima importazione
+
+Pulizia eseguita:
+- rimosso pnpm
+- rimosso ogni comando install/build personalizzato da vercel.json
+- mantenuto npm standard
+- rigenerato package-lock.json senza URL interni/non pubblici
+- build verificata con npm ci e npm run build
+
+Su Vercel, in Settings > Build and Deployment:
+- Install Command: lasciare vuoto / Default
+- Build Command: lasciare vuoto / Default
+- Output Directory: lasciare vuoto / Default oppure dist
+- Node.js Version: 22.x
+
+Caricare su GitHub il contenuto della cartella interna, sostituendo i file precedenti.

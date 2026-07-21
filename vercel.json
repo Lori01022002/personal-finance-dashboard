@@ -5,7 +5,6 @@
       "destination": "/index.html"
     }
   ],
-  "installCommand": "corepack enable && pnpm install --no-frozen-lockfile",
-  "buildCommand": "pnpm run build",
+  "framework": "vite",
   "outputDirectory": "dist"
 }
