@@ -33,7 +33,11 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
     setLoading(true)
     setMessage('')
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const formData = new FormData(event.currentTarget)
+    const loginEmail = String(formData.get('username') ?? '').trim()
+    const loginPassword = String(formData.get('password') ?? '')
+
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword })
 
     setLoading(false)
     if (error) setMessage(error.message)
@@ -114,7 +118,8 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
         <p className="mt-2 text-slate-300">{subtitle}</p>
 
         {mode === 'login' && (
-          <form key="login-form" className="mt-6 space-y-4" method="post" autoComplete="on" onSubmit={handleLogin}>
+          <form key="login-form" id="login-form" action="/auth/login" className="mt-6 space-y-4" method="post" autoComplete="on" onSubmit={handleLogin}>
+            <label className="sr-only" htmlFor="login-username">Email</label>
             <input
               className={inputClass}
               id="login-username"
@@ -126,10 +131,11 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
               autoCorrect="off"
               spellCheck={false}
               placeholder="Email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              defaultValue={email}
+              onInput={(event) => setEmail(event.currentTarget.value)}
               required
             />
+            <label className="sr-only" htmlFor="login-password">Password</label>
             <input
               className={inputClass}
               id="login-password"
@@ -137,8 +143,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
               type="password"
               autoComplete="current-password"
               placeholder="Password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onInput={(event) => setPassword(event.currentTarget.value)}
               required
             />
             <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
