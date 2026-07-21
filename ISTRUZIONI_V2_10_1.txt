@@ -1,0 +1,11 @@
+VELIOR v2.10.1 — NAVIGAZIONE SITO E DASHBOARD
+
+Modifiche:
+- Nel menu profilo della dashboard è stata aggiunta la voce “Vai al sito Velior”.
+- Il collegamento riporta alla landing page pubblica / senza effettuare il logout.
+- Aggiornati numero versione e testi informativi.
+
+Uso:
+1. Apri il menu profilo in alto a destra.
+2. Seleziona “Vai al sito Velior”.
+3. Dalla landing page puoi tornare alla dashboard con “Vai alla dashboard”.
