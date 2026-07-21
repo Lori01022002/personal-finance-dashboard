@@ -1,0 +1,8 @@
+VELIOR v2.10.11 — IMPORTO E CATEGORIE INTELLIGENTI
+
+- L'importo di ogni movimento riconosciuto è modificabile prima dell'importazione.
+- Inserendo un valore negativo il movimento viene trattato come uscita.
+- Le categorie vengono proposte automaticamente in base alla descrizione.
+- Modificando la descrizione, la proposta della categoria viene aggiornata.
+- La categoria resta sempre modificabile dal menu a tendina.
+- Le correzioni manuali continuano a essere ricordate per lo stesso esercente.
