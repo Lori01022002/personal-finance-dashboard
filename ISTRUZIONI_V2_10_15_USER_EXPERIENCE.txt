@@ -1,0 +1,11 @@
+VELIOR v2.10.15 — USER EXPERIENCE COMPLETE
+
+Novità:
+- Menu utente collegato a Privacy e dati, Supporto e Informazioni.
+- Pagina Privacy e dati con consenso comunicazioni, documentazione ed esportazione.
+- Centro Supporto con FAQ, contatto e segnalazione bug tramite client email.
+- Pagina Informazioni con versione e link legali.
+- Numero di telefono facoltativo nel profilo, salvato nei metadati Supabase Auth.
+- Versione interfaccia aggiornata a 2.10.15.
+
+Nota: support@velior.app è il destinatario configurato nei link email. Sostituirlo nel codice se usi un indirizzo diverso.
