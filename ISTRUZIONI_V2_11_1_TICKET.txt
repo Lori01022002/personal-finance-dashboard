@@ -1,0 +1,15 @@
+VELIOR v2.11.1 - SISTEMA TICKET
+
+1. Carica il progetto su GitHub/Vercel.
+2. Apri Supabase > SQL Editor.
+3. Esegui prima admin_dashboard_v2_11_0.sql se non lo hai già fatto.
+4. Esegui supabase/support_tickets_v2_11_1.sql.
+
+Novità:
+- ticket supporto, bug e suggerimenti salvati in Supabase;
+- screenshot bug facoltativo (massimo 5 MB);
+- metadati tecnici senza dati finanziari;
+- pannello admin con ricerca, filtri, badge e dettaglio;
+- stati Aperto, In lavorazione, Risolto e Chiuso;
+- RLS: ogni utente vede solo i propri ticket, l'amministratore vede e gestisce tutti;
+- dashboard /admin resta protetta dalla tabella admin_users.

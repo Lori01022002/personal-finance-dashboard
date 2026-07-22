@@ -1,100 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { Activity, ArrowLeft, CalendarDays, CreditCard, Database, RefreshCw, ShieldCheck, Users, WalletCards } from 'lucide-react'
+import { Activity, ArrowLeft, Bug, CalendarDays, CheckCircle2, CreditCard, ExternalLink, Inbox, Lightbulb, RefreshCw, Search, ShieldCheck, Users, WalletCards } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Card } from '../components/Card'
 
-type AdminOverview = {
-  total_users: number
-  new_users_7d: number
-  new_users_30d: number
-  active_users_30d: number
-  total_accounts: number
-  total_transactions: number
-  recurring_transactions: number
-}
+type AdminOverview = { total_users:number; new_users_7d:number; new_users_30d:number; active_users_30d:number; total_accounts:number; total_transactions:number; recurring_transactions:number }
+type AdminUserRow = { id:string; email:string|null; first_name:string|null; last_name:string|null; created_at:string; last_sign_in_at:string|null }
+type Ticket = { id:string; ticket_number:number; user_id:string; user_email:string; kind:'support'|'bug'|'feedback'; subject:string; message:string; status:'open'|'in_progress'|'resolved'|'closed'; priority:'low'|'medium'|'high'; attachment_path:string|null; technical_info:Record<string,string>|null; created_at:string; updated_at:string; resolved_at:string|null }
+const emptyOverview:AdminOverview={total_users:0,new_users_7d:0,new_users_30d:0,active_users_30d:0,total_accounts:0,total_transactions:0,recurring_transactions:0}
+const dateTime=new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:'short'})
+const statusLabels={open:'Aperto',in_progress:'In lavorazione',resolved:'Risolto',closed:'Chiuso'} as const
+const kindLabels={support:'Supporto',bug:'Bug',feedback:'Suggerimento'} as const
+const priorityLabels={low:'Bassa',medium:'Media',high:'Alta'} as const
 
-type AdminUserRow = {
-  id: string
-  email: string | null
-  first_name: string | null
-  last_name: string | null
-  created_at: string
-  last_sign_in_at: string | null
-}
-
-const emptyOverview: AdminOverview = {
-  total_users: 0,
-  new_users_7d: 0,
-  new_users_30d: 0,
-  active_users_30d: 0,
-  total_accounts: 0,
-  total_transactions: 0,
-  recurring_transactions: 0,
-}
-
-const dateTime = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' })
-
-export function AdminPage({ user }: { user: User }) {
-  const [authorized, setAuthorized] = useState<boolean | null>(null)
-  const [overview, setOverview] = useState<AdminOverview>(emptyOverview)
-  const [users, setUsers] = useState<AdminUserRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  async function loadAdminData() {
-    setLoading(true)
-    setError('')
-    const { data: isAdmin, error: roleError } = await supabase.rpc('is_velior_admin')
-    if (roleError) {
-      setAuthorized(false)
-      setError('La configurazione amministratore non è ancora stata installata su Supabase.')
-      setLoading(false)
-      return
-    }
-    if (!isAdmin) {
-      setAuthorized(false)
-      setLoading(false)
-      return
-    }
-    setAuthorized(true)
-    const [overviewResult, usersResult] = await Promise.all([
-      supabase.rpc('admin_get_overview'),
-      supabase.rpc('admin_get_users', { result_limit: 100 }),
-    ])
-    if (overviewResult.error || usersResult.error) {
-      setError(overviewResult.error?.message || usersResult.error?.message || 'Impossibile caricare la dashboard amministratore.')
-    } else {
-      setOverview((overviewResult.data || emptyOverview) as AdminOverview)
-      setUsers((usersResult.data || []) as AdminUserRow[])
-    }
-    setLoading(false)
-  }
-
-  useEffect(() => { void loadAdminData() }, [])
-
-  const signedInLast30Days = useMemo(() => users.filter(item => item.last_sign_in_at && Date.now() - new Date(item.last_sign_in_at).getTime() <= 30 * 86400000).length, [users])
-
-  if (loading && authorized === null) return <div className="grid min-h-screen place-items-center bg-[#070b16] text-slate-300">Verifica accesso amministratore…</div>
-
-  if (authorized === false) return <div className="grid min-h-screen place-items-center bg-[#070b16] px-5 text-slate-100"><Card className="w-full max-w-lg p-8 text-center"><ShieldCheck className="mx-auto h-12 w-12 text-rose-300"/><h1 className="mt-5 text-2xl font-semibold">Accesso non autorizzato</h1><p className="mt-3 text-sm leading-6 text-slate-500">Questa area è riservata esclusivamente all’amministratore di Velior.</p>{error && <p className="mt-4 rounded-2xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-200">{error}</p>}<a href="/app" className="primary-button mt-6 inline-flex justify-center">Torna a Velior</a></Card></div>
-
-  const metrics = [
-    { label: 'Utenti registrati', value: overview.total_users, icon: Users },
-    { label: 'Nuovi negli ultimi 7 giorni', value: overview.new_users_7d, icon: CalendarDays },
-    { label: 'Attivi negli ultimi 30 giorni', value: overview.active_users_30d || signedInLast30Days, icon: Activity },
-    { label: 'Conti creati', value: overview.total_accounts, icon: WalletCards },
-    { label: 'Movimenti registrati', value: overview.total_transactions, icon: CreditCard },
-    { label: 'Ricorrenze attive', value: overview.recurring_transactions, icon: Database },
-  ]
-
-  return <div className="min-h-screen bg-[#070b16] text-slate-100">
-    <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#070b16]/90 backdrop-blur-xl"><div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Velior</p><h1 className="text-lg font-semibold">Dashboard amministratore</h1></div><div className="flex items-center gap-2"><button type="button" onClick={() => void loadAdminData()} className="secondary-button" disabled={loading}><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>Aggiorna</button><a href="/app" className="secondary-button"><ArrowLeft size={16}/>App utente</a></div></div></header>
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <div className="mb-7"><p className="section-kicker">Centro di controllo</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em]">Panoramica</h2><p className="mt-2 text-sm text-slate-500">Metriche operative senza mostrare saldi, importi o descrizioni finanziarie degli utenti.</p></div>
-      {error && <div className="mb-5 rounded-2xl border border-rose-400/15 bg-rose-400/5 p-4 text-sm text-rose-200">{error}</div>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(({ label, value, icon: Icon }) => <Card key={label} className="p-5"><div className="flex items-center justify-between"><div><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tracking-tight">{value.toLocaleString('it-IT')}</p></div><div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Icon size={21}/></div></div></Card>)}</div>
-      <Card className="mt-6 overflow-hidden"><div className="flex flex-col gap-2 border-b border-white/[0.06] p-5 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold">Utenti recenti</h3><p className="mt-1 text-xs text-slate-500">Mostriamo solo dati account essenziali, non informazioni finanziarie.</p></div><span className="text-xs text-slate-600">Accesso: {user.email}</span></div><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase tracking-wide text-slate-600"><tr><th className="px-5 py-3">Utente</th><th className="px-5 py-3">Email</th><th className="px-5 py-3">Registrazione</th><th className="px-5 py-3">Ultimo accesso</th></tr></thead><tbody>{users.map(item => <tr key={item.id} className="border-b border-white/[0.04] last:border-0"><td className="px-5 py-4 font-medium">{[item.first_name, item.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</td><td className="px-5 py-4 text-slate-400">{item.email || '—'}</td><td className="px-5 py-4 text-slate-500">{dateTime.format(new Date(item.created_at))}</td><td className="px-5 py-4 text-slate-500">{item.last_sign_in_at ? dateTime.format(new Date(item.last_sign_in_at)) : 'Mai'}</td></tr>)}</tbody></table>{!users.length && !loading && <p className="p-8 text-center text-sm text-slate-500">Nessun utente disponibile.</p>}</div></Card>
-    </main>
-  </div>
+export function AdminPage({user}:{user:User}){
+ const [authorized,setAuthorized]=useState<boolean|null>(null),[overview,setOverview]=useState<AdminOverview>(emptyOverview),[users,setUsers]=useState<AdminUserRow[]>([]),[tickets,setTickets]=useState<Ticket[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[tab,setTab]=useState<'overview'|'tickets'>('overview'),[query,setQuery]=useState(''),[statusFilter,setStatusFilter]=useState('all'),[kindFilter,setKindFilter]=useState('all'),[selected,setSelected]=useState<Ticket|null>(null)
+ async function loadAdminData(){setLoading(true);setError('');const role=await supabase.rpc('is_velior_admin');if(role.error){setAuthorized(false);setError('Installa prima lo script SQL v2.11.1 su Supabase.');setLoading(false);return}if(!role.data){setAuthorized(false);setLoading(false);return}setAuthorized(true);const [o,u,t]=await Promise.all([supabase.rpc('admin_get_overview'),supabase.rpc('admin_get_users',{result_limit:100}),supabase.from('support_tickets').select('*').order('created_at',{ascending:false}).limit(500)]);if(o.error||u.error||t.error)setError(o.error?.message||u.error?.message||t.error?.message||'Errore di caricamento.');else{setOverview((o.data||emptyOverview) as AdminOverview);setUsers((u.data||[]) as AdminUserRow[]);setTickets((t.data||[]) as Ticket[])}setLoading(false)}
+ useEffect(()=>{void loadAdminData()},[])
+ const filtered=useMemo(()=>tickets.filter(t=>(statusFilter==='all'||t.status===statusFilter)&&(kindFilter==='all'||t.kind===kindFilter)&&(`${t.ticket_number} ${t.user_email} ${t.subject} ${t.message}`.toLowerCase().includes(query.toLowerCase()))),[tickets,query,statusFilter,kindFilter])
+ const openCount=tickets.filter(t=>t.status==='open'||t.status==='in_progress').length,bugCount=tickets.filter(t=>t.kind==='bug'&&t.status!=='resolved'&&t.status!=='closed').length
+ async function updateTicket(ticket:Ticket,status:Ticket['status']){const payload:{status:Ticket['status'];resolved_at?:string|null}={status};if(status==='resolved'||status==='closed')payload.resolved_at=new Date().toISOString();else payload.resolved_at=null;const r=await supabase.from('support_tickets').update(payload).eq('id',ticket.id).select('*').single();if(r.error)return window.alert(r.error.message);const next=r.data as Ticket;setTickets(items=>items.map(x=>x.id===next.id?next:x));setSelected(next)}
+ async function openAttachment(ticket:Ticket){if(!ticket.attachment_path)return;const r=await supabase.storage.from('ticket-attachments').createSignedUrl(ticket.attachment_path,60);if(r.error)return window.alert(r.error.message);window.open(r.data.signedUrl,'_blank','noopener,noreferrer')}
+ if(loading&&authorized===null)return <div className="grid min-h-screen place-items-center bg-[#070b16] text-slate-300">Verifica accesso amministratore…</div>
+ if(authorized===false)return <div className="grid min-h-screen place-items-center bg-[#070b16] px-5 text-slate-100"><Card className="w-full max-w-lg p-8 text-center"><ShieldCheck className="mx-auto h-12 w-12 text-rose-300"/><h1 className="mt-5 text-2xl font-semibold">Accesso non autorizzato</h1><p className="mt-3 text-sm leading-6 text-slate-500">Area riservata esclusivamente all’amministratore.</p>{error&&<p className="mt-4 rounded-2xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-200">{error}</p>}<a href="/app" className="primary-button mt-6 inline-flex justify-center">Torna a Velior</a></Card></div>
+ const metrics=[{label:'Utenti registrati',value:overview.total_users,icon:Users},{label:'Nuovi ultimi 7 giorni',value:overview.new_users_7d,icon:CalendarDays},{label:'Attivi ultimi 30 giorni',value:overview.active_users_30d,icon:Activity},{label:'Conti creati',value:overview.total_accounts,icon:WalletCards},{label:'Movimenti registrati',value:overview.total_transactions,icon:CreditCard},{label:'Ticket aperti',value:openCount,icon:Inbox}]
+ return <div className="min-h-screen bg-[#070b16] text-slate-100"><header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#070b16]/90 backdrop-blur-xl"><div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Velior</p><h1 className="text-lg font-semibold">Dashboard amministratore</h1></div><div className="flex flex-wrap items-center gap-2"><button onClick={()=>setTab('overview')} className={`secondary-button !w-auto ${tab==='overview'?'border-blue-300/30 text-blue-200':''}`}>Panoramica</button><button onClick={()=>setTab('tickets')} className={`secondary-button !w-auto ${tab==='tickets'?'border-blue-300/30 text-blue-200':''}`}><Inbox size={16}/>Assistenza {openCount>0&&<span className="rounded-full bg-rose-400/15 px-2 py-0.5 text-xs text-rose-200">{openCount}</span>}</button><button onClick={()=>void loadAdminData()} className="secondary-button !w-auto" disabled={loading}><RefreshCw size={16} className={loading?'animate-spin':''}/>Aggiorna</button><a href="/app" className="secondary-button !w-auto"><ArrowLeft size={16}/>App utente</a></div></div></header><main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{error&&<div className="mb-5 rounded-2xl border border-rose-400/15 bg-rose-400/5 p-4 text-sm text-rose-200">{error}</div>}
+ {tab==='overview'?<><div className="mb-7"><p className="section-kicker">Centro di controllo</p><h2 className="mt-2 text-3xl font-semibold">Panoramica</h2><p className="mt-2 text-sm text-slate-500">Metriche operative senza saldi o descrizioni finanziarie.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(({label,value,icon:Icon})=><Card key={label} className="p-5"><div className="flex items-center justify-between"><div><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold">{value.toLocaleString('it-IT')}</p></div><div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Icon size={21}/></div></div></Card>)}</div><Card className="mt-6 overflow-hidden"><div className="border-b border-white/[0.06] p-5"><h3 className="font-semibold">Utenti recenti</h3><p className="mt-1 text-xs text-slate-500">Accesso amministratore: {user.email}</p></div><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase text-slate-600"><tr><th className="px-5 py-3">Utente</th><th className="px-5 py-3">Email</th><th className="px-5 py-3">Registrazione</th><th className="px-5 py-3">Ultimo accesso</th></tr></thead><tbody>{users.map(x=><tr key={x.id} className="border-b border-white/[0.04]"><td className="px-5 py-4">{[x.first_name,x.last_name].filter(Boolean).join(' ')||'Nome non indicato'}</td><td className="px-5 py-4 text-slate-400">{x.email||'—'}</td><td className="px-5 py-4 text-slate-500">{dateTime.format(new Date(x.created_at))}</td><td className="px-5 py-4 text-slate-500">{x.last_sign_in_at?dateTime.format(new Date(x.last_sign_in_at)):'Mai'}</td></tr>)}</tbody></table></div></Card></>:
+ <><div className="mb-6"><p className="section-kicker">Centro assistenza</p><h2 className="mt-2 text-3xl font-semibold">Ticket e segnalazioni</h2><p className="mt-2 text-sm text-slate-500">{openCount} richieste da gestire · {bugCount} bug aperti.</p></div><div className="grid gap-3 md:grid-cols-[1fr_auto_auto]"><div className="relative"><Search className="absolute left-3 top-3.5 text-slate-600" size={16}/><input className="field pl-10" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cerca numero, email, oggetto o testo"/></div><select className="field" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Tutti gli stati</option>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select className="field" value={kindFilter} onChange={e=>setKindFilter(e.target.value)}><option value="all">Tutti i tipi</option>{Object.entries(kindLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div><div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,.8fr)]"><Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase text-slate-600"><tr><th className="px-4 py-3">#</th><th className="px-4 py-3">Tipo</th><th className="px-4 py-3">Utente</th><th className="px-4 py-3">Oggetto</th><th className="px-4 py-3">Stato</th><th className="px-4 py-3">Priorità</th></tr></thead><tbody>{filtered.map(t=><tr onClick={()=>setSelected(t)} key={t.id} className={`cursor-pointer border-b border-white/[0.04] hover:bg-white/[0.025] ${selected?.id===t.id?'bg-blue-400/[0.06]':''}`}><td className="px-4 py-4 font-semibold">#{t.ticket_number}</td><td className="px-4 py-4">{kindLabels[t.kind]}</td><td className="px-4 py-4 text-slate-400">{t.user_email}</td><td className="max-w-[260px] truncate px-4 py-4">{t.subject}</td><td className="px-4 py-4 text-slate-400">{statusLabels[t.status]}</td><td className="px-4 py-4 text-slate-400">{priorityLabels[t.priority]}</td></tr>)}</tbody></table>{!filtered.length&&<p className="p-8 text-center text-sm text-slate-500">Nessun ticket corrispondente.</p>}</div></Card><Card className="h-fit p-5">{selected?<><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Ticket #{selected.ticket_number}</p><h3 className="mt-2 text-xl font-semibold">{selected.subject}</h3></div>{selected.kind==='bug'?<Bug className="text-rose-300"/>:selected.kind==='feedback'?<Lightbulb className="text-amber-300"/>:<Inbox className="text-blue-300"/>}</div><div className="mt-5 space-y-3 text-sm"><p><span className="text-slate-600">Utente:</span> {selected.user_email}</p><p><span className="text-slate-600">Aperto:</span> {dateTime.format(new Date(selected.created_at))}</p><p><span className="text-slate-600">Tipo:</span> {kindLabels[selected.kind]} · {priorityLabels[selected.priority]}</p><div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4 whitespace-pre-wrap text-slate-300">{selected.message}</div>{selected.technical_info&&<div className="rounded-2xl border border-white/[0.06] p-4 text-xs leading-6 text-slate-500">Versione: {selected.technical_info.app_version||'—'}<br/>Sistema: {selected.technical_info.platform||'—'}<br/>Schermo: {selected.technical_info.screen||'—'}<br/>Pagina: {selected.technical_info.page_url||'—'}</div>}{selected.attachment_path&&<button onClick={()=>void openAttachment(selected)} className="secondary-button w-full justify-center"><ExternalLink size={15}/>Apri screenshot</button>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2"><button onClick={()=>void updateTicket(selected,'in_progress')} className="secondary-button justify-center">Prendi in carico</button><button onClick={()=>void updateTicket(selected,'resolved')} className="primary-button justify-center"><CheckCircle2 size={15}/>Risolto</button><button onClick={()=>void updateTicket(selected,'open')} className="secondary-button justify-center">Riapri</button><button onClick={()=>void updateTicket(selected,'closed')} className="secondary-button justify-center">Chiudi</button></div></>:<div className="py-12 text-center text-sm text-slate-500">Seleziona un ticket per vedere i dettagli.</div>}</Card></div></>}
+ </main></div>
 }

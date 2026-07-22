@@ -1331,30 +1331,77 @@ function PrivacyDataView({ user, onOpenExport }: { user: User; onOpenExport: () 
 }
 
 function SupportView({ userEmail }: { userEmail: string }) {
-  const [section, setSection] = useState<'home' | 'faq' | 'contact' | 'bug'>('home')
+  type TicketKind = 'support' | 'bug' | 'feedback'
+  const [section, setSection] = useState<'home' | 'faq' | 'contact' | 'bug' | 'feedback'>('home')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
+  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium')
+  const [pageUrl, setPageUrl] = useState('')
+  const [attachment, setAttachment] = useState<File | null>(null)
+  const [sending, setSending] = useState(false)
+  const [sentTicket, setSentTicket] = useState<number | null>(null)
   const faqs = [
     ['Come importo un estratto conto?', 'Apri Importa, seleziona il conto di destinazione e carica il documento. Controlla l’anteprima prima di confermare i movimenti.'],
-    ['Quali banche sono supportate?', 'Velior può importare estratti conto in PDF e CSV. UniCredit dispone già di un parser dedicato e più preciso; per le altre banche viene usato il riconoscimento generico, la cui accuratezza può variare in base al formato del documento. Stiamo aggiungendo parser dedicati banca per banca.'],
+    ['Quali banche sono supportate?', 'Velior supporta il parser dedicato Revolut e UniCredit, oltre al riconoscimento generico. Aggiungeremo altre banche quando avremo estratti conto reali e anonimizzati per testare i formati.'],
     ['Il PDF viene conservato?', 'No. Il file originale viene elaborato sul dispositivo e non viene archiviato da Velior.'],
     ['Posso modificare un movimento importato?', 'Sì. Puoi correggere descrizione, importo e categoria sia nell’anteprima sia dopo l’importazione.'],
     ['Come esporto i miei dati?', 'Apri la voce Esporta dal menu laterale oppure Privacy e dati dal menu del profilo.'],
     ['Come elimino il mio account?', 'Apri Profilo e sicurezza e usa la sezione Elimina account. L’operazione è definitiva.'],
   ]
-  function send(kind: 'support' | 'bug') {
-    if (!subject.trim() || !message.trim()) return window.alert('Compila oggetto e messaggio.')
-    const prefix = kind === 'bug' ? '[BUG Velior 2.10.16]' : '[Supporto Velior]'
-    const body = `Email utente: ${userEmail}\nVersione: 2.10.16\nDispositivo: ${navigator.userAgent}\n\n${message}`
-    window.location.href = `mailto:support@velior.app?subject=${encodeURIComponent(`${prefix} ${subject}`)}&body=${encodeURIComponent(body)}`
-  }
-  if (section === 'faq') return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => setSection('home')} className="secondary-button mb-6 !w-auto"><ChevronLeft size={15}/>Indietro</button><div className="text-center"><p className="section-kicker">Centro assistenza</p><h1 className="mt-2 text-3xl font-semibold text-white">Domande frequenti</h1></div><div className="mt-7 space-y-3">{faqs.map(([q,a]) => <details key={q} className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5"><summary className="cursor-pointer font-semibold text-white">{q}</summary><p className="mt-3 text-sm leading-6 text-slate-500">{a}</p></details>)}</div></section>
-  if (section === 'contact' || section === 'bug') return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => setSection('home')} className="secondary-button mb-5 !w-auto"><ChevronLeft size={15}/>Indietro</button><p className="section-kicker">{section === 'bug' ? 'Segnalazione tecnica' : 'Assistenza'}</p><h1 className="mt-2 text-3xl font-semibold text-white">{section === 'bug' ? 'Segnala un bug' : 'Contatta il supporto'}</h1><Card className="mt-6 p-6"><label className="text-xs text-slate-500">Oggetto<input className="field mt-2" value={subject} onChange={e=>setSubject(e.target.value)} placeholder={section === 'bug' ? 'Descrivi brevemente il problema' : 'Come possiamo aiutarti?'} /></label><label className="mt-4 block text-xs text-slate-500">Messaggio<textarea className="field mt-2 min-h-40 resize-y" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Scrivi tutti i dettagli utili…" /></label><p className="mt-3 text-xs leading-5 text-slate-600">Si aprirà l’app email del dispositivo con versione di Velior e informazioni tecniche già incluse. Nessun messaggio viene inviato senza la tua conferma.</p><button onClick={() => send(section === 'bug' ? 'bug' : 'support')} className="primary-button mt-5 w-full justify-center"><Mail size={16}/>Prepara email</button></Card></section>
-  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Siamo qui per aiutarti</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Supporto</h1><p className="mt-2 text-sm text-slate-500">Trova una risposta oppure prepara una richiesta di assistenza.</p></div><div className="grid gap-4 md:grid-cols-3"><button onClick={()=>setSection('faq')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><HelpCircle className="text-blue-300"/><h2 className="mt-5 text-lg font-semibold text-white">FAQ</h2><p className="mt-2 text-sm leading-6 text-slate-500">Risposte rapide alle domande più frequenti.</p></Card></button><button onClick={()=>setSection('contact')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Mail className="text-cyan-300"/><h2 className="mt-5 text-lg font-semibold text-white">Contatta il supporto</h2><p className="mt-2 text-sm leading-6 text-slate-500">Prepara un messaggio per ricevere assistenza.</p></Card></button><button onClick={()=>setSection('bug')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Bug className="text-rose-300"/><h2 className="mt-5 text-lg font-semibold text-white">Segnala un bug</h2><p className="mt-2 text-sm leading-6 text-slate-500">Inviaci i dettagli di un problema tecnico.</p></Card></button></div><Card className="mt-5 p-5"><div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="text-slate-500">Versione applicazione</span><span className="font-medium text-slate-200">Velior 2.11.0 · dashboard amministratore</span></div></Card></section>
-}
 
+  async function submitTicket(kind: TicketKind) {
+    if (!subject.trim() || !message.trim()) return window.alert('Compila oggetto e messaggio.')
+    setSending(true)
+    setSentTicket(null)
+    try {
+      const { data: authData } = await supabase.auth.getUser()
+      const currentUser = authData.user
+      if (!currentUser) throw new Error('Sessione scaduta. Accedi di nuovo.')
+      let attachmentUrl: string | null = null
+      if (attachment) {
+        if (attachment.size > 5 * 1024 * 1024) throw new Error('Lo screenshot non può superare 5 MB.')
+        const extension = attachment.name.split('.').pop()?.toLowerCase() || 'png'
+        const path = `${currentUser.id}/${crypto.randomUUID()}.${extension}`
+        const upload = await supabase.storage.from('ticket-attachments').upload(path, attachment, { upsert: false })
+        if (upload.error) throw upload.error
+        attachmentUrl = path
+      }
+      const technical = {
+        app_version: '2.11.1',
+        user_agent: navigator.userAgent,
+        platform: navigator.platform || 'Non disponibile',
+        screen: `${window.screen.width}x${window.screen.height}`,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        page_url: pageUrl.trim() || window.location.href,
+      }
+      const result = await supabase.from('support_tickets').insert({
+        user_id: currentUser.id,
+        user_email: userEmail,
+        kind,
+        subject: subject.trim(),
+        message: message.trim(),
+        priority: kind === 'bug' ? priority : 'medium',
+        status: 'open',
+        attachment_path: attachmentUrl,
+        technical_info: technical,
+      }).select('ticket_number').single()
+      if (result.error) throw result.error
+      setSentTicket(Number(result.data.ticket_number))
+      setSubject(''); setMessage(''); setPageUrl(''); setAttachment(null); setPriority('medium')
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Impossibile inviare la richiesta.')
+    } finally { setSending(false) }
+  }
+
+  if (section === 'faq') return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => setSection('home')} className="secondary-button mb-6 !w-auto"><ChevronLeft size={15}/>Indietro</button><div className="text-center"><p className="section-kicker">Centro assistenza</p><h1 className="mt-2 text-3xl font-semibold text-white">Domande frequenti</h1></div><div className="mt-7 space-y-3">{faqs.map(([q,a]) => <details key={q} className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5"><summary className="cursor-pointer font-semibold text-white">{q}</summary><p className="mt-3 text-sm leading-6 text-slate-500">{a}</p></details>)}</div></section>
+
+  const kind: TicketKind | null = section === 'contact' ? 'support' : section === 'bug' ? 'bug' : section === 'feedback' ? 'feedback' : null
+  if (kind) return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => { setSection('home'); setSentTicket(null) }} className="secondary-button mb-5 !w-auto"><ChevronLeft size={15}/>Indietro</button><p className="section-kicker">{kind === 'bug' ? 'Segnalazione tecnica' : kind === 'feedback' ? 'Aiutaci a migliorare' : 'Assistenza'}</p><h1 className="mt-2 text-3xl font-semibold text-white">{kind === 'bug' ? 'Segnala un bug' : kind === 'feedback' ? 'Invia un suggerimento' : 'Contatta il supporto'}</h1>{sentTicket ? <Card className="mt-6 p-7 text-center"><CheckCircle2 className="mx-auto h-11 w-11 text-emerald-300"/><h2 className="mt-4 text-xl font-semibold text-white">Richiesta inviata</h2><p className="mt-2 text-sm text-slate-500">Il ticket <strong className="text-slate-200">#{sentTicket}</strong> è stato salvato. Potrai ricevere assistenza all’indirizzo {userEmail}.</p><button className="secondary-button mt-5 !w-auto" onClick={() => setSentTicket(null)}>Invia un’altra richiesta</button></Card> : <Card className="mt-6 p-6"><label className="text-xs text-slate-500">Oggetto<input className="field mt-2" value={subject} onChange={e=>setSubject(e.target.value)} placeholder={kind === 'bug' ? 'Descrivi brevemente il problema' : kind === 'feedback' ? 'Quale funzione vorresti?' : 'Come possiamo aiutarti?'} /></label><label className="mt-4 block text-xs text-slate-500">Messaggio<textarea className="field mt-2 min-h-40 resize-y" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Scrivi tutti i dettagli utili…" /></label>{kind === 'bug' && <><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs text-slate-500">Priorità<select className="field mt-2" value={priority} onChange={e=>setPriority(e.target.value as 'low'|'medium'|'high')}><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select></label><label className="text-xs text-slate-500">Pagina in cui è successo<input className="field mt-2" value={pageUrl} onChange={e=>setPageUrl(e.target.value)} placeholder="Es. Importa estratto conto" /></label></div><label className="mt-4 block text-xs text-slate-500">Screenshot facoltativo<input type="file" accept="image/png,image/jpeg,image/webp" className="field mt-2 file:mr-3 file:rounded-xl file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:text-slate-200" onChange={e=>setAttachment(e.target.files?.[0] || null)} /></label></>}<p className="mt-3 text-xs leading-5 text-slate-600">La richiesta viene salvata in Velior insieme a versione dell’app e informazioni tecniche del dispositivo. Non vengono inclusi saldi o movimenti finanziari.</p><button disabled={sending} onClick={() => void submitTicket(kind)} className="primary-button mt-5 w-full justify-center"><LifeBuoy size={16}/>{sending ? 'Invio in corso…' : 'Invia richiesta'}</button></Card>}</section>
+
+  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Siamo qui per aiutarti</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Supporto</h1><p className="mt-2 text-sm text-slate-500">Trova una risposta oppure apri una richiesta tracciabile.</p></div><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><button onClick={()=>setSection('faq')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><HelpCircle className="text-blue-300"/><h2 className="mt-5 text-lg font-semibold text-white">FAQ</h2><p className="mt-2 text-sm leading-6 text-slate-500">Risposte rapide alle domande frequenti.</p></Card></button><button onClick={()=>setSection('contact')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Mail className="text-cyan-300"/><h2 className="mt-5 text-lg font-semibold text-white">Supporto</h2><p className="mt-2 text-sm leading-6 text-slate-500">Apri un ticket di assistenza.</p></Card></button><button onClick={()=>setSection('bug')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Bug className="text-rose-300"/><h2 className="mt-5 text-lg font-semibold text-white">Segnala bug</h2><p className="mt-2 text-sm leading-6 text-slate-500">Invia dettagli e screenshot facoltativo.</p></Card></button><button onClick={()=>setSection('feedback')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Lightbulb className="text-amber-300"/><h2 className="mt-5 text-lg font-semibold text-white">Suggerimento</h2><p className="mt-2 text-sm leading-6 text-slate-500">Proponi una funzione o un miglioramento.</p></Card></button></div><Card className="mt-5 p-5"><div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="text-slate-500">Versione applicazione</span><span className="font-medium text-slate-200">Velior 2.11.1 · sistema ticket</span></div></Card></section>
+}
 function AboutView() {
-  return <section className="mx-auto max-w-3xl"><Card className="overflow-hidden p-0"><div className="bg-gradient-to-br from-blue-400/15 to-cyan-300/5 px-6 py-10 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-blue-400 text-slate-950 shadow-xl shadow-blue-500/15"><Gauge size={31}/></div><h1 className="mt-5 text-3xl font-semibold text-white">Velior</h1><p className="mt-2 text-sm text-slate-500">Il tuo patrimonio personale, in un unico posto.</p></div><div className="space-y-4 p-6"><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Versione</span><span className="text-slate-200">2.10.16</span></div><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Build</span><span className="text-slate-200">User Experience Complete</span></div><div className="flex justify-between gap-4"><span className="text-slate-500">Origine</span><span className="text-slate-200">Creato in Italia</span></div><div className="grid gap-3 pt-3 sm:grid-cols-2"><a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini</a><a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy</a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie</a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze</a></div><p className="pt-3 text-center text-xs text-slate-600">© 2026 Velior. Tutti i diritti riservati.</p></div></Card></section>
+  return <section className="mx-auto max-w-3xl"><Card className="overflow-hidden p-0"><div className="bg-gradient-to-br from-blue-400/15 to-cyan-300/5 px-6 py-10 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-blue-400 text-slate-950 shadow-xl shadow-blue-500/15"><Gauge size={31}/></div><h1 className="mt-5 text-3xl font-semibold text-white">Velior</h1><p className="mt-2 text-sm text-slate-500">Il tuo patrimonio personale, in un unico posto.</p></div><div className="space-y-4 p-6"><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Versione</span><span className="text-slate-200">2.11.1</span></div><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Build</span><span className="text-slate-200">Support Ticket System</span></div><div className="flex justify-between gap-4"><span className="text-slate-500">Origine</span><span className="text-slate-200">Creato in Italia</span></div><div className="grid gap-3 pt-3 sm:grid-cols-2"><a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini</a><a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy</a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie</a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze</a></div><p className="pt-3 text-center text-xs text-slate-600">© 2026 Velior. Tutti i diritti riservati.</p></div></Card></section>
 }
 
 function ProfileView({ userEmail, userId, createdAt, lastSignInAt, profile, setProfile, saving, onSave, onChangePassword, onDeleteAccount, avatarUrl, onAvatarChange }: { userEmail: string; userId: string; createdAt?: string; lastSignInAt?: string; profile: UserProfile; setProfile: (value: UserProfile) => void; saving: boolean; onSave: () => void; onChangePassword: (currentPassword: string, newPassword: string) => Promise<boolean>; onDeleteAccount: () => Promise<boolean>; avatarUrl: string; onAvatarChange: (value: string) => void }) {
