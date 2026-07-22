@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, Plus,
   Search, Sparkles, TrendingDown, TrendingUp, WalletCards, X, Settings2, ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Columns2, Maximize2, GripVertical,
-  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3, Camera, LockKeyhole, Copy, LifeBuoy, Shield, Sun, Moon, Monitor, Download, Tags, Palette, AlertTriangle, ExternalLink, Mail, Bug, HelpCircle, Info, Smartphone, BellRing, UserRound,
+  CircleAlert, Lightbulb, PiggyBank, Utensils, Gauge, Target, Pencil, Trash2, Check, Upload, FileSpreadsheet, FileText, CheckCircle2, Image as ImageIcon, ScanLine, BarChart3, Camera, LockKeyhole, Copy, LifeBuoy, Shield, Sun, Moon, Monitor, Download, Tags, Palette, AlertTriangle, ExternalLink, Mail, Bug, HelpCircle, Info, Smartphone, BellRing, UserRound, WandSparkles, Power,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
@@ -48,6 +48,7 @@ type FinancialGoal = { id: string; name: string; emoji: string; target: number; 
 type GoalDraft = { id?: string; name: string; emoji: string; target: string; saved: string }
 type ImportRow = { id: string; date: string; description: string; amount: number; kind: TransactionKind; category_id: string; selected: boolean; duplicate?: boolean; learned?: boolean }
 type CategoryBudget = { categoryId: string; limit: number }
+type CategorizationRule = { id: string; user_id: string; match_text: string; display_name: string | null; category_id: string; kind: TransactionKind; is_active: boolean; priority: number; created_at: string; updated_at: string }
 type CategoryDraft = { id?: string; name: string; kind: TransactionKind; icon: string; color: string }
 type InvestmentAsset = { id: string; name: string; symbol: string; type: 'stock' | 'etf' | 'crypto' | 'bond' | 'fund' | 'other'; quantity: number; averagePrice: number; currentPrice: number; createdAt: string }
 type InvestmentDraft = { id?: string; name: string; symbol: string; type: InvestmentAsset['type']; quantity: string; averagePrice: string; currentPrice: string }
@@ -80,6 +81,7 @@ const emptyCategoryDraft = (): CategoryDraft => ({ name: '', kind: 'expense', ic
 export function DashboardPage({ user }: { user: User }) {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [categorizationRules, setCategorizationRules] = useState<CategorizationRule[]>([])
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(emptyCategoryDraft())
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false)
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -276,6 +278,8 @@ export function DashboardPage({ user }: { user: User }) {
     }
     setAccounts(accountData)
     setCategories(categoryData)
+    const rulesResult = await supabase.from('categorization_rules').select('*').order('priority', { ascending: false }).order('created_at')
+    if (!rulesResult.error) setCategorizationRules((rulesResult.data || []) as CategorizationRule[])
     const transactionData = (t.data || []) as Transaction[]
     setTransactions(transactionData)
     const recurringData = r.error ? [] : (r.data || []) as RecurringTransaction[]
@@ -537,6 +541,17 @@ export function DashboardPage({ user }: { user: User }) {
     else { setError(''); notify('Conto eliminato'); await load() }
   }
 
+  async function learnCategorization(description: string, kind: TransactionKind, categoryId: string, displayName?: string) {
+    const matchText = extractMerchantKey(description)
+    if (!matchText || !categoryId) return
+    const existing = categorizationRules.find(rule => rule.kind === kind && normalizeCategoryText(rule.match_text) === normalizeCategoryText(matchText))
+    const payload = { user_id: user.id, match_text: matchText, display_name: displayName?.trim() || cleanMerchantDisplayName(description), category_id: categoryId, kind, is_active: true, priority: 100 }
+    const result = existing
+      ? await supabase.from('categorization_rules').update(payload).eq('id', existing.id).select('*').single()
+      : await supabase.from('categorization_rules').insert(payload).select('*').single()
+    if (!result.error && result.data) setCategorizationRules(current => existing ? current.map(rule => rule.id === existing.id ? result.data as CategorizationRule : rule) : [result.data as CategorizationRule, ...current])
+  }
+
   async function saveTransaction(source: TxDraft, closeEdit = false) {
     const amount = Number(source.amount.replace(',', '.'))
     if (!source.account_id || !Number.isFinite(amount) || amount <= 0 || !source.transaction_date) return setError('Inserisci conto, importo e data validi.')
@@ -561,6 +576,7 @@ export function DashboardPage({ user }: { user: User }) {
     else {
       if (closeEdit) setEditing(null); else setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '' })
       notify(source.id ? 'Movimento aggiornato' : source.recurrence !== 'none' ? 'Movimento ricorrente creato' : 'Movimento salvato')
+      if (source.category_id && source.description.trim()) await learnCategorization(source.description, source.kind, source.category_id)
       await load()
     }
   }
@@ -602,7 +618,10 @@ export function DashboardPage({ user }: { user: User }) {
     const { error: importError } = await supabase.from('transactions').insert(payload)
     setSaving(false)
     if (importError) setError(importError.message)
-    else { notify(`${selected.length} movimenti importati`); await load(); setActive('Movimenti') }
+    else {
+      for (const row of selected.filter(item => item.category_id && item.description.trim())) await learnCategorization(row.description, row.kind, row.category_id)
+      notify(`${selected.length} movimenti importati`); await load(); setActive('Movimenti')
+    }
   }
 
   const accountMap = useMemo(() => Object.fromEntries(accounts.map(a => [a.id, a])), [accounts])
@@ -889,7 +908,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.10.5</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.12.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
@@ -1025,7 +1044,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} onDeleteAccount={() => deleteUserAccount()} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Privacy e dati' ? <PrivacyDataView user={user} onOpenExport={() => setActive('Esporta')} /> : active === 'Supporto' ? <SupportView userEmail={user.email || ''} /> : active === 'Informazioni' ? <AboutView /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} exchangeRatesUpdating={exchangeRatesUpdating} exchangeRatesError={exchangeRatesError} onUpdateExchangeRates={() => void updateExchangeRates()} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} recurringTransactions={recurringTransactions} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} rules={categorizationRules} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} onDeleteAccount={() => deleteUserAccount()} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Privacy e dati' ? <PrivacyDataView user={user} onOpenExport={() => setActive('Esporta')} /> : active === 'Supporto' ? <SupportView userEmail={user.email || ''} /> : active === 'Informazioni' ? <AboutView /> : active === 'Regole automatiche' ? <CategorizationRulesView rules={categorizationRules} categories={categories} userId={user.id} onChange={setCategorizationRules} notify={notify} /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} onOpenRules={() => setActive('Regole automatiche')} exchangeRatesUpdating={exchangeRatesUpdating} exchangeRatesError={exchangeRatesError} onUpdateExchangeRates={() => void updateExchangeRates()} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} recurringTransactions={recurringTransactions} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} />}
 
       {categoryEditorOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">{categoryDraft.id ? 'Modifica' : 'Nuova categoria'}</p><h2 className="mt-1 text-xl font-semibold text-white">Categoria personalizzata</h2></div><button className="icon-button" onClick={() => setCategoryEditorOpen(false)}><X size={20} /></button></div><CategoryFields value={categoryDraft} onChange={setCategoryDraft} lockKind={Boolean(categoryDraft.id && transactions.some(transaction => transaction.category_id === categoryDraft.id))} /><div className="mt-5 flex justify-end gap-2"><button className="secondary-button !w-auto px-4" onClick={() => setCategoryEditorOpen(false)}>Annulla</button><button disabled={saving} className="primary-button !w-auto px-5" onClick={() => void saveCategory()}>{saving ? 'Salvataggio…' : categoryDraft.id ? 'Salva modifiche' : 'Crea categoria'}</button></div></Card></div>}
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
@@ -1222,7 +1241,7 @@ function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }:
 }
 
 
-function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRatesUpdating, exchangeRatesError, onUpdateExchangeRates }: { preferences: AppPreferences; setPreferences: (value: AppPreferences) => void; onOpenProfile: () => void; exchangeRatesUpdating: boolean; exchangeRatesError: string; onUpdateExchangeRates: () => void }) {
+function SettingsView({ preferences, setPreferences, onOpenProfile, onOpenRules, exchangeRatesUpdating, exchangeRatesError, onUpdateExchangeRates }: { preferences: AppPreferences; setPreferences: (value: AppPreferences) => void; onOpenProfile: () => void; onOpenRules: () => void; exchangeRatesUpdating: boolean; exchangeRatesError: string; onUpdateExchangeRates: () => void }) {
   const themes: { id: AppTheme; label: string; description: string; icon: typeof Sun }[] = [
     { id: 'light', label: 'Chiaro', description: 'Interfaccia luminosa', icon: Sun },
     { id: 'dark', label: 'Scuro', description: 'Riduce la luminosità', icon: Moon },
@@ -1285,6 +1304,13 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
         <p className="mt-3 text-[11px] leading-5 text-slate-600">Disattiva l’aggiornamento automatico soltanto per inserire manualmente i cambi. Le quotazioni sono indicative e possono differire da quelle applicate dalla banca.</p>
       </Card>
       <Card className="p-6 lg:col-span-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Automazioni</p>
+        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-lg font-semibold text-white">Regole di categorizzazione</h2><p className="mt-1 text-xs leading-5 text-slate-500">Velior impara dalle tue correzioni e applica le stesse categorie ai movimenti futuri.</p></div>
+          <button type="button" onClick={onOpenRules} className="secondary-button !w-auto px-4"><WandSparkles size={16}/>Gestisci regole</button>
+        </div>
+      </Card>
+      <Card className="p-6 lg:col-span-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Account</p>
         <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="text-lg font-semibold text-white">Dati personali e sicurezza</h2><p className="mt-1 text-xs leading-5 text-slate-500">Nome, cognome, anno di nascita e modifica della password.</p></div>
@@ -1300,7 +1326,7 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
           <a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini <ExternalLink size={14} /></a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie <ExternalLink size={14} /></a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze <ExternalLink size={14} /></a>
           <a href="/support" target="_blank" rel="noreferrer" className="secondary-button justify-center">Supporto <ExternalLink size={14} /></a>
         </div>
-        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.11.0 · dashboard amministratore</p>
+        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.12.0 · categorizzazione intelligente</p>
       </Card>
     </div>
   </section>
@@ -2015,16 +2041,18 @@ function transactionFingerprint(date: string, kind: TransactionKind, amount: num
   return `${date}|${kind}|${Math.round(Math.abs(amount) * 100)}|${normalizeMerchant(description)}`
 }
 
-function applyImportIntelligence(rows: ImportRow[], accountId: string, existing: Transaction[], memory: CategoryMemory) {
+function applyImportIntelligence(rows: ImportRow[], accountId: string, existing: Transaction[], memory: CategoryMemory, rules: CategorizationRule[] = []) {
   const fingerprints = new Set(existing
     .filter(transaction => transaction.account_id === accountId)
     .map(transaction => transactionFingerprint(transaction.transaction_date, transaction.kind, Number(transaction.amount), transaction.description || '')))
   return rows.map(row => {
     const merchant = normalizeMerchant(row.description)
-    const rememberedCategory = merchant ? memory[`${row.kind}:${merchant}`] : undefined
+    const databaseRule = findCategorizationRule(row.description, row.kind, rules)
+    const rememberedCategory = databaseRule?.category_id || (merchant ? memory[`${row.kind}:${merchant}`] : undefined)
     const duplicate = fingerprints.has(transactionFingerprint(row.date, row.kind, row.amount, row.description))
     return {
       ...row,
+      description: databaseRule?.display_name || row.description,
       category_id: rememberedCategory || row.category_id,
       learned: Boolean(rememberedCategory),
       duplicate,
@@ -2033,7 +2061,56 @@ function applyImportIntelligence(rows: ImportRow[], accountId: string, existing:
   })
 }
 
-function ImportView({ accounts, categories, transactions, userId, saving, onImport }: { accounts: Account[]; categories: Category[]; transactions: Transaction[]; userId: string; saving: boolean; onImport: (rows: ImportRow[], accountId: string) => Promise<void> }) {
+
+function extractMerchantKey(description: string) {
+  const known = merchantAliases.find(item => item.aliases.some(alias => normalizeCategoryText(description).includes(normalizeCategoryText(alias))))
+  if (known) return known.name
+  return normalizeMerchant(description).split(' ').slice(0, 3).join(' ')
+}
+
+function cleanMerchantDisplayName(description: string) {
+  const known = merchantAliases.find(item => item.aliases.some(alias => normalizeCategoryText(description).includes(normalizeCategoryText(alias))))
+  if (known) return known.name
+  const key = extractMerchantKey(description)
+  return key ? key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') : description.trim()
+}
+
+const merchantAliases = [
+  { name: 'Uber', aliases: ['uber bv','uber trip','uber eats'] }, { name: 'Amazon', aliases: ['amazon eu','amazon marketplace','amzn'] },
+  { name: 'Apple', aliases: ['apple com bill','apple services'] }, { name: 'Netflix', aliases: ['netflix'] },
+  { name: 'Spotify', aliases: ['spotify'] }, { name: 'Disney+', aliases: ['disney plus','disneyplus'] },
+  { name: 'Esselunga', aliases: ['esselunga'] }, { name: 'Carrefour', aliases: ['carrefour'] }, { name: 'Conad', aliases: ['conad'] },
+  { name: 'Lidl', aliases: ['lidl'] }, { name: 'Coop', aliases: ['coop'] }, { name: 'Nike', aliases: ['nike'] },
+  { name: 'Rip Curl', aliases: ['rip curl'] }, { name: 'Booking.com', aliases: ['booking com'] }, { name: 'Airbnb', aliases: ['airbnb'] },
+  { name: 'Ryanair', aliases: ['ryanair'] }, { name: 'Trenitalia', aliases: ['trenitalia'] }, { name: 'Telepass', aliases: ['telepass'] },
+  { name: 'Eni', aliases: ['eni station','eni spa'] }, { name: 'Q8', aliases: ['q8'] }, { name: 'BP', aliases: ['bp service','bp connect'] },
+  { name: 'Ampol', aliases: ['ampol'] }, { name: 'Translink', aliases: ['translink'] }, { name: 'McDonald’s', aliases: ['mcdonald'] },
+]
+
+function findCategorizationRule(description: string, kind: TransactionKind, rules: CategorizationRule[]) {
+  const normalized = normalizeCategoryText(description)
+  return [...rules].filter(rule => rule.is_active && rule.kind === kind).sort((a,b) => b.priority-a.priority).find(rule => normalized.includes(normalizeCategoryText(rule.match_text)))
+}
+
+function CategorizationRulesView({ rules, categories, userId, onChange, notify }: { rules: CategorizationRule[]; categories: Category[]; userId: string; onChange: (rules: CategorizationRule[]) => void; notify: (message: string) => void }) {
+  const [matchText, setMatchText] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [kind, setKind] = useState<TransactionKind>('expense')
+  const available = categories.filter(category => category.kind === kind)
+  const [categoryId, setCategoryId] = useState('')
+  useEffect(() => { if (!available.some(category => category.id === categoryId)) setCategoryId(available[0]?.id || '') }, [kind, categories])
+  async function createRule() {
+    if (!matchText.trim() || !categoryId) return
+    const { data, error } = await supabase.from('categorization_rules').insert({ user_id: userId, match_text: matchText.trim(), display_name: displayName.trim() || null, category_id: categoryId, kind, is_active: true, priority: 100 }).select('*').single()
+    if (error) return window.alert(error.message)
+    onChange([data as CategorizationRule, ...rules]); setMatchText(''); setDisplayName(''); notify('Regola automatica creata')
+  }
+  async function toggle(rule: CategorizationRule) { const { data, error } = await supabase.from('categorization_rules').update({ is_active: !rule.is_active }).eq('id', rule.id).select('*').single(); if (!error) onChange(rules.map(item => item.id === rule.id ? data as CategorizationRule : item)) }
+  async function remove(rule: CategorizationRule) { if (!window.confirm(`Eliminare la regola “${rule.match_text}”?`)) return; const { error } = await supabase.from('categorization_rules').delete().eq('id', rule.id); if (!error) onChange(rules.filter(item => item.id !== rule.id)) }
+  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Automazioni</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Regole automatiche</h1><p className="mt-2 text-sm text-slate-500">Le correzioni effettuate durante l’importazione vengono ricordate per i movimenti futuri.</p></div><Card className="p-6"><div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5"><input className="field" placeholder="Testo da riconoscere" value={matchText} onChange={e=>setMatchText(e.target.value)}/><input className="field" placeholder="Nome pulito (facoltativo)" value={displayName} onChange={e=>setDisplayName(e.target.value)}/><select className="field" value={kind} onChange={e=>setKind(e.target.value as TransactionKind)}><option value="expense">Uscita</option><option value="income">Entrata</option></select><select className="field" value={categoryId} onChange={e=>setCategoryId(e.target.value)}>{available.map(category=><option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select><button className="primary-button" onClick={()=>void createRule()}><Plus size={16}/>Crea regola</button></div></Card><div className="mt-5 space-y-3">{rules.length ? rules.map(rule=>{const category=categories.find(item=>item.id===rule.category_id); return <Card key={rule.id} className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center ${rule.is_active?'':'opacity-55'}`}><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-xl">{category?.icon||'🏷️'}</div><div className="min-w-0 flex-1"><p className="font-semibold text-white">Contiene “{rule.match_text}”</p><p className="mt-1 text-xs text-slate-500">{rule.kind==='expense'?'Uscita':'Entrata'} → {category?.name||'Categoria rimossa'}{rule.display_name?` · mostra “${rule.display_name}”`:''}</p></div><button className="icon-button" title={rule.is_active?'Disattiva':'Attiva'} onClick={()=>void toggle(rule)}><Power size={16}/></button><button className="icon-button text-rose-300" title="Elimina" onClick={()=>void remove(rule)}><Trash2 size={16}/></button></Card>}) : <EmptyState title="Nessuna regola personale" description="Velior creerà regole quando assegni una categoria a un movimento importato, oppure puoi crearne una manualmente qui." />}</div></section>
+}
+
+function ImportView({ accounts, categories, transactions, userId, rules, saving, onImport }: { accounts: Account[]; categories: Category[]; transactions: Transaction[]; userId: string; rules: CategorizationRule[]; saving: boolean; onImport: (rows: ImportRow[], accountId: string) => Promise<void> }) {
   const [rows, setRows] = useState<ImportRow[]>([])
   const [accountId, setAccountId] = useState(accounts[0]?.id || '')
   const [fileName, setFileName] = useState('')
@@ -2068,7 +2145,8 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
     setRows(current => current.map(item => {
       if (item.id !== row.id) return item
       const merchant = normalizeMerchant(description)
-      const rememberedCategory = merchant ? categoryMemory[`${item.kind}:${merchant}`] : undefined
+      const databaseRule = findCategorizationRule(description, item.kind, rules)
+      const rememberedCategory = databaseRule?.category_id || (merchant ? categoryMemory[`${item.kind}:${merchant}`] : undefined)
       const suggestedCategory = rememberedCategory || suggestCategory(description, item.kind, categories)
       return { ...item, description, category_id: suggestedCategory, learned: Boolean(rememberedCategory), duplicate: false }
     }))
@@ -2145,7 +2223,7 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
         parsed = await readCsv(file)
       }
       if (!parsed.length) throw new Error('Non sono riuscito a riconoscere movimenti nel file. Prova un’immagine più nitida oppure controlla che data e importo siano visibili.')
-      setRows(applyImportIntelligence(parsed, accountId, transactions, categoryMemory))
+      setRows(applyImportIntelligence(parsed, accountId, transactions, categoryMemory, rules))
     } catch (error) {
       setParseError(error instanceof Error ? error.message : 'Impossibile leggere il file.')
     } finally {
@@ -2161,7 +2239,7 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
   return <>
     <div className="mb-6"><p className="section-kicker">Importazione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Importa estratto conto</h1><p className="mt-2 text-sm text-slate-500">Carica PDF, CSV, screenshot o foto, controlla i movimenti riconosciuti e conferma solo quelli corretti.</p></div>
     {!accounts.length ? <Card className="rounded-[30px] p-8"><EmptyState title="Prima crea un conto" description="L'importazione ha bisogno di un conto di destinazione. Crealo dalla pagina Movimenti e poi torna qui." /></Card> : <div className="space-y-5">
-      <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /><ImageIcon size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli PDF, CSV o immagine'}</p><p className="mt-1 text-xs text-slate-500">PDF digitali o scansionati, CSV, PNG e JPG</p><input type="file" accept=".pdf,.csv,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,image/*" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'ocr' ? <ScanLine size={17} className="mb-2 text-blue-300" /> : fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div><div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.035] px-4 py-4"><p className="text-sm font-medium text-slate-200">Privacy del documento</p><p className="mt-1.5 text-xs leading-5 text-slate-500">Il file originale viene utilizzato esclusivamente per estrarre i movimenti e non viene archiviato da Velior. Dopo la conferma vengono salvati soltanto i movimenti selezionati, necessari per gestire il tuo patrimonio.</p></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}{parsing && fileType === 'ocr' && <div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.04] p-4"><div className="flex items-center justify-between text-xs"><span className="text-blue-200">{ocrStatus || 'OCR in corso…'}</span><span className="text-slate-500">{ocrProgress}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-blue-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div></div>}<p className="mt-4 text-[11px] leading-5 text-slate-600">L’OCR viene eseguito nel browser: il documento non viene inviato a servizi esterni. Per risultati migliori usa immagini dritte, nitide e ben illuminate.</p></Card>
+      <Card className="rounded-[30px] p-5 sm:p-6"><div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:items-center"><label className="group flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-blue-300/20 bg-blue-400/[0.025] p-6 text-center transition hover:border-blue-300/40 hover:bg-blue-400/[0.05]"><div className="flex items-center gap-2 text-blue-300"><FileText size={28} /><FileSpreadsheet size={24} /><ImageIcon size={24} /></div><p className="mt-3 font-medium text-white">{parsing ? 'Analisi del file…' : fileName || 'Scegli PDF, CSV o immagine'}</p><p className="mt-1 text-xs text-slate-500">PDF digitali o scansionati, CSV, PNG e JPG</p><input type="file" accept=".pdf,.csv,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,image/*" className="hidden" disabled={parsing} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }} /></label><div><label className="text-xs font-medium text-slate-500">Conto di destinazione</label><select className="field mt-2" value={accountId} onChange={event => { const nextAccountId = event.target.value; setAccountId(nextAccountId); setRows(current => applyImportIntelligence(current.map(row => ({ ...row, selected: row.duplicate ? true : row.selected })), nextAccountId, transactions, categoryMemory, rules)) }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select><div className="mt-4 rounded-2xl bg-white/[0.025] p-4 text-xs leading-5 text-slate-500">{fileType === 'ocr' ? <ScanLine size={17} className="mb-2 text-blue-300" /> : fileType === 'pdf' ? <FileText size={17} className="mb-2 text-blue-300" /> : <FileSpreadsheet size={17} className="mb-2 text-blue-300" />}{detectedBank && <p className="mb-1 font-medium text-slate-300">Banca rilevata: {detectedBank}</p>}Le categorie vengono proposte automaticamente, ma puoi correggerle prima dell'importazione.</div></div></div><div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.035] px-4 py-4"><p className="text-sm font-medium text-slate-200">Privacy del documento</p><p className="mt-1.5 text-xs leading-5 text-slate-500">Il file originale viene utilizzato esclusivamente per estrarre i movimenti e non viene archiviato da Velior. Dopo la conferma vengono salvati soltanto i movimenti selezionati, necessari per gestire il tuo patrimonio.</p></div>{parseError && <p className="mt-4 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{parseError}</p>}{parsing && fileType === 'ocr' && <div className="mt-4 rounded-2xl border border-blue-300/10 bg-blue-400/[0.04] p-4"><div className="flex items-center justify-between text-xs"><span className="text-blue-200">{ocrStatus || 'OCR in corso…'}</span><span className="text-slate-500">{ocrProgress}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-blue-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div></div>}<p className="mt-4 text-[11px] leading-5 text-slate-600">L’OCR viene eseguito nel browser: il documento non viene inviato a servizi esterni. Per risultati migliori usa immagini dritte, nitide e ben illuminate.</p></Card>
       {rows.length > 0 && <Card className="rounded-[30px] p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="section-kicker">Anteprima {fileType.toUpperCase()}</p><h2 className="mt-1 text-xl font-semibold text-white">{rows.length} movimenti riconosciuti</h2><div className="mt-2 flex flex-wrap gap-2 text-[11px]">{duplicateCount > 0 && <span className="rounded-lg bg-amber-400/[0.08] px-2.5 py-1 text-amber-200">{duplicateCount} duplicati esclusi</span>}{learnedCount > 0 && <span className="rounded-lg bg-blue-400/[0.08] px-2.5 py-1 text-blue-200">{learnedCount} categorie ricordate</span>}</div></div><div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-emerald-400/[0.07] px-3 py-2 text-emerald-300">+{euro.format(income)}</span><span className="rounded-xl bg-rose-400/[0.07] px-3 py-2 text-rose-300">−{euro.format(expense)}</span></div></div><div className="mt-5 overflow-x-auto"><div className="min-w-[880px]"><div className="grid grid-cols-[44px_120px_1fr_130px_180px_44px] gap-3 border-b border-white/[0.06] px-2 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600"><span></span><span>Data</span><span>Descrizione</span><span>Importo</span><span>Categoria</span><span></span></div>{rows.map(row => <div key={row.id} className={`grid grid-cols-[44px_120px_1fr_130px_180px_44px] items-center gap-3 border-b border-white/[0.045] px-2 py-3 ${row.duplicate ? 'opacity-55' : ''}`}><input type="checkbox" checked={row.selected} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, selected: event.target.checked } : item))} /><input type="date" className="filter-field" value={row.date} onChange={event => setRows(current => current.map(item => item.id === row.id ? { ...item, date: event.target.value } : item))} /><div><input className="filter-field" value={row.description} onChange={event => updateDescription(row, event.target.value)} />{row.duplicate && <span className="mt-1 block text-[10px] font-medium text-amber-300">Già presente sul conto</span>}{row.learned && !row.duplicate && <span className="mt-1 block text-[10px] font-medium text-blue-300">Categoria ricordata</span>}</div><div><input type="text" inputMode="decimal" aria-label={`Importo ${row.description}`} className={`filter-field font-semibold ${row.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`} value={`${row.kind === 'income' ? '' : '-'}${row.amount.toFixed(2).replace('.', ',')}`} onChange={event => updateAmount(row, event.target.value)} /><span className="mt-1 block text-[10px] text-slate-600">Usa il segno − per un’uscita</span></div><select className="filter-field" value={row.category_id} onChange={event => updateCategory(row, event.target.value)}><option value="">Senza categoria</option>{categories.filter(category => category.kind === row.kind).map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}</select><button type="button" aria-label={`Rimuovi ${row.description}`} title="Rimuovi movimento" onClick={() => setRows(current => current.filter(item => item.id !== row.id))} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.06] text-rose-300 transition hover:bg-rose-400/[0.12]"><Trash2 size={17} /></button></div>)}</div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap items-center gap-3"><p className="text-sm text-slate-500">{selectedCount} righe selezionate</p><button type="button" onClick={() => { setRows([]); setFileName(''); setFileType(''); setDetectedBank(''); setParseError(''); setOcrProgress(0); setOcrStatus('') }} className="inline-flex items-center gap-2 text-sm font-medium text-rose-300 transition hover:text-rose-200"><Trash2 size={15} />Svuota anteprima</button></div><div className="flex flex-col items-stretch gap-2 sm:items-end"><button disabled={saving || selectedCount === 0} onClick={() => void onImport(rows, accountId)} className="primary-button !w-auto inline-flex items-center justify-center gap-2"><CheckCircle2 size={17} />{saving ? 'Importazione…' : `Importa ${selectedCount} movimenti`}</button><p className="max-w-sm text-[11px] leading-4 text-slate-600 sm:text-right">Il file originale non viene conservato. Verranno salvati esclusivamente i movimenti selezionati.</p></div></div></Card>}
     </div>}
   </>

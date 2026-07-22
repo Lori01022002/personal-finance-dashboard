@@ -1,0 +1,12 @@
+VELIOR v2.12.0 — CATEGORIZZAZIONE INTELLIGENTE
+
+1. Carica il progetto su GitHub/Vercel.
+2. In Supabase > SQL Editor esegui: supabase/categorization_engine_v2_12_0.sql
+3. Accedi a Velior. La nuova sezione "Regole automatiche" è nel menu laterale e nelle Impostazioni.
+
+FUNZIONI
+- Velior applica regole personali durante import PDF/CSV/OCR.
+- Quando assegni una categoria a un movimento importato, la scelta viene salvata come regola.
+- Le descrizioni di esercenti noti vengono pulite (Uber, Amazon, Apple, Netflix, Spotify, supermercati, carburanti, viaggi ecc.).
+- Le regole possono essere create, attivate/disattivate ed eliminate.
+- Ogni utente vede e modifica solo le proprie regole grazie alle policy RLS.
