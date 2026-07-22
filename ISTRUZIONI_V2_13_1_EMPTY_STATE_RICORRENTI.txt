@@ -1,0 +1,9 @@
+VELIOR v2.13.1 — STATO VUOTO RICORRENTI
+
+Modifica UX:
+- Quando non esistono movimenti pianificati, l'intero riquadro vuoto è cliccabile.
+- Il clic sul riquadro o sul simbolo + apre la creazione di un nuovo movimento pianificato.
+- Il riquadro mostra un effetto hover per rendere evidente che è interattivo.
+- Quando esiste almeno un movimento pianificato, il riquadro vuoto non viene mostrato e rimane soltanto il pulsante “Nuovo pianificato” in alto a destra.
+
+Non sono necessarie modifiche SQL o nuove configurazioni Supabase.

@@ -2744,7 +2744,11 @@ function RecurringCenterView({ transactions, recurringTransactions, accountMap, 
           <p className={`text-sm font-semibold ${rule.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{rule.kind === 'income' ? '+' : '−'}{formatMoney(Number(rule.amount), accountMap[rule.account_id]?.currency || 'EUR')}</p>
           <button type="button" onClick={() => void onDeleteRecurring(rule.id)} className="icon-button self-start text-rose-300 sm:self-auto" aria-label="Disattiva ricorrenza"><Trash2 size={16}/></button>
         </div>)}
-        {!recurringTransactions.length && <EmptyState title="Nessun movimento pianificato" description="Crea una rata, uno stipendio, un affitto o un altro movimento che deve ripetersi nel tempo." />}
+        {!recurringTransactions.length && <button type="button" onClick={onCreatePlanned} className="group w-full rounded-[24px] border border-dashed border-white/[0.09] bg-white/[0.018] px-5 py-10 text-center transition hover:border-blue-400/35 hover:bg-blue-400/[0.04] hover:shadow-[0_18px_50px_rgba(59,130,246,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60">
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-blue-400/10 text-blue-300 transition group-hover:scale-105 group-hover:bg-blue-400/15"><Plus size={20} /></span>
+          <span className="mt-4 block text-sm font-semibold text-white">Nessun movimento pianificato</span>
+          <span className="mx-auto mt-2 block max-w-sm text-xs leading-5 text-slate-500">Clicca qui per creare il tuo primo movimento ricorrente.</span>
+        </button>}
       </div> : <div className="mt-5 divide-y divide-white/[0.05]">
         {detected.map(item => <div key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cyan-400/10 text-cyan-300">{item.isSubscription ? <BellRing size={19}/> : <Sparkles size={19}/>}</div>
