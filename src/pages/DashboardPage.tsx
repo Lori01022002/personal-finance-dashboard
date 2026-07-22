@@ -282,7 +282,7 @@ export function DashboardPage({ user }: { user: User }) {
 
   async function loadProfile() {
     const { data, error: profileError } = await supabase.from('profiles').select('first_name,last_name,birth_year').eq('user_id', user.id).maybeSingle()
-    if (!profileError && data) setProfile({ first_name: data.first_name || '', last_name: data.last_name || '', birth_year: data.birth_year ? String(data.birth_year) : '' })
+    if (!profileError && data) setProfile({ first_name: data.first_name || '', last_name: data.last_name || '', birth_year: data.birth_year ? String(data.birth_year) : '', phone: String(user.user_metadata?.phone || '') })
   }
 
   function openNewCategory(kind: TransactionKind = 'expense') {
