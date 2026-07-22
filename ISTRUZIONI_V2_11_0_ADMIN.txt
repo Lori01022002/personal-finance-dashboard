@@ -1,0 +1,14 @@
+VELIOR v2.11.0 - DASHBOARD AMMINISTRATORE
+
+1. Carica il progetto su GitHub/Vercel normalmente.
+2. In Supabase apri SQL Editor.
+3. Esegui tutto il file supabase/admin_dashboard_v2_11_0.sql.
+4. Lo script autorizza SOLO lollo0202@gmail.com. Se usi un’altra email, sostituiscila prima di eseguire.
+5. Accedi a Velior con quell’account: nel menu laterale comparirà “Amministrazione”.
+6. L’area è disponibile anche su /admin, ma gli utenti non autorizzati ricevono “Accesso non autorizzato”.
+
+SICUREZZA
+- La protezione non si basa soltanto sul menu nascosto.
+- Ogni funzione SQL verifica auth.uid() nella tabella admin_users.
+- Gli utenti normali non possono leggere lista utenti o metriche globali.
+- La dashboard non mostra saldi, importi o descrizioni finanziarie.

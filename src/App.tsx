@@ -6,6 +6,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LegalPage } from './pages/LegalPage'
 import { LandingPage } from './pages/LandingPage'
 import { CookieNotice } from './components/CookieNotice'
+import { AdminPage } from './pages/AdminPage'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -29,6 +30,8 @@ export default function App() {
   if (path === '/') return <><LandingPage signedIn={Boolean(session)} /><CookieNotice /></>
 
   if (loading) return <div className="grid min-h-screen place-items-center bg-[#070b16] text-slate-100">Caricamento…</div>
+  if (path === '/admin') return <>{session ? <AdminPage user={session.user} /> : <AuthPage />}<CookieNotice /></>
+
   if (passwordRecovery) return <><AuthPage initialMode="reset" onPasswordUpdated={() => setPasswordRecovery(false)} /><CookieNotice /></>
   return <>{session ? <DashboardPage user={session.user} /> : <AuthPage />}<CookieNotice /></>
 }

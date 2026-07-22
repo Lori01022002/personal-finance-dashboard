@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, CalendarDays, ChevronDown, CircleDollarSign, CreditCard, FileBarChart, Gauge, LogOut, Menu,
   PiggyBank, Search, Settings, Target, TrendingUp, UserRound, WalletCards, X, Upload, LifeBuoy, Shield,
-  ArrowDownLeft, ArrowUpRight, FolderSearch, Landmark, CheckCheck, CircleAlert, Info, Sparkles, Download, Tags, Globe2,
+  ArrowDownLeft, ArrowUpRight, FolderSearch, Landmark, CheckCheck, CircleAlert, Info, Sparkles, Download, Tags, Globe2, ShieldCheck,
 } from 'lucide-react'
 
 export type GlobalSearchResult = {
@@ -57,13 +57,13 @@ const navigation = [
   { label: 'Statistiche', icon: FileBarChart },
 ]
 
-function SidebarContent({ active, onNavigate }: { active: string; onNavigate: (value: string) => void }) {
+function SidebarContent({ active, onNavigate, isAdmin, onOpenAdmin }: { active: string; onNavigate: (value: string) => void; isAdmin?: boolean; onOpenAdmin?: () => void }) {
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 items-center gap-3 px-3 py-2"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-400 text-slate-950 shadow-lg shadow-blue-500/10"><CircleDollarSign size={23} strokeWidth={2.2} /></div><div><p className="font-semibold tracking-tight text-white">Velior</p><p className="text-xs text-slate-500">Patrimonio personale</p></div></div>
     <nav className="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.22)_transparent]">
       {navigation.map(({ label, icon: Icon }) => { const isActive = active === label; return <button key={label} type="button" onClick={() => onNavigate(label)} className={`group relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm transition ${isActive ? 'bg-blue-400/10 text-blue-200' : 'text-slate-400 hover:bg-white/[0.035] hover:text-slate-100'}`}>{isActive && <span className="absolute left-0 h-5 w-0.5 rounded-full bg-blue-300" />}<Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} /><span className="font-medium">{label}</span></button> })}
     </nav>
-    <div className="mt-4 shrink-0 border-t border-white/[0.055] pt-4"><button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Velior v2.10.15</div><p className="mt-2 text-xs leading-5 text-slate-500">Gestione finanziaria personale, privacy e assistenza.</p></div></div>
+    <div className="mt-4 shrink-0 border-t border-white/[0.055] pt-4">{isAdmin && <button type="button" onClick={onOpenAdmin} className="mb-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-blue-300 transition hover:bg-blue-400/[0.08] hover:text-blue-200"><ShieldCheck size={19} strokeWidth={1.8}/><span className="font-medium">Amministrazione</span></button>}<button type="button" onClick={() => onNavigate('Impostazioni')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.035] hover:text-white"><Settings size={19} strokeWidth={1.8} /><span className="font-medium">Impostazioni</span></button><div className="mt-4 rounded-[22px] border border-blue-400/10 bg-blue-400/[0.045] p-4"><div className="text-xs font-medium text-blue-300">Velior v2.11.0</div><p className="mt-2 text-xs leading-5 text-slate-500">Gestione finanziaria personale, privacy e assistenza.</p></div></div>
   </div>
 }
 
@@ -79,6 +79,8 @@ type Props = {
   onOpenPrivacy: () => void
   onOpenSupport: () => void
   onOpenAbout: () => void
+  isAdmin?: boolean
+  onOpenAdmin?: () => void
   showNotifications?: boolean
   notifications?: FinanceNotification[]
   readNotificationIds?: string[]
@@ -92,7 +94,7 @@ type Props = {
   onNavigate?: (value: string) => void
 }
 
-export function AppShell({ children, userEmail, userName, initials = 'FO', avatarUrl, onSignOut, onOpenProfile, onOpenSettings, onOpenPrivacy, onOpenSupport, onOpenAbout, showNotifications = true, notifications = [], readNotificationIds = [], onMarkNotificationRead, onMarkAllNotificationsRead, search, onSearchChange, searchResults = [], onSearchResultSelect, active = 'Panoramica', onNavigate }: Props) {
+export function AppShell({ children, userEmail, userName, initials = 'FO', avatarUrl, onSignOut, onOpenProfile, onOpenSettings, onOpenPrivacy, onOpenSupport, onOpenAbout, isAdmin = false, onOpenAdmin, showNotifications = true, notifications = [], readNotificationIds = [], onMarkNotificationRead, onMarkAllNotificationsRead, search, onSearchChange, searchResults = [], onSearchResultSelect, active = 'Panoramica', onNavigate }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
@@ -117,8 +119,8 @@ export function AppShell({ children, userEmail, userName, initials = 'FO', avata
   function openNotification(item: FinanceNotification) { onMarkNotificationRead?.(item.id); if (item.destination) navigate(item.destination) }
 
   return <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-[#070b16] text-slate-100">
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-white/[0.055] bg-[#090e1b]/94 p-5 backdrop-blur-xl lg:flex lg:flex-col"><SidebarContent active={active} onNavigate={navigate} /></aside>
-    {mobileOpen && <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="Chiudi menu" className="absolute inset-0 bg-black/70" onClick={() => setMobileOpen(false)} /><aside className="relative flex h-full w-[86%] max-w-sm flex-col border-r border-white/[0.08] bg-[#090e1b] p-5 shadow-2xl"><button type="button" aria-label="Chiudi menu" className="absolute right-4 top-4 rounded-xl border border-white/10 p-2 text-slate-400" onClick={() => setMobileOpen(false)}><X size={20} /></button><SidebarContent active={active} onNavigate={navigate} /></aside></div>}
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-white/[0.055] bg-[#090e1b]/94 p-5 backdrop-blur-xl lg:flex lg:flex-col"><SidebarContent active={active} onNavigate={navigate} isAdmin={isAdmin} onOpenAdmin={onOpenAdmin} /></aside>
+    {mobileOpen && <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="Chiudi menu" className="absolute inset-0 bg-black/70" onClick={() => setMobileOpen(false)} /><aside className="relative flex h-full w-[86%] max-w-sm flex-col border-r border-white/[0.08] bg-[#090e1b] p-5 shadow-2xl"><button type="button" aria-label="Chiudi menu" className="absolute right-4 top-4 rounded-xl border border-white/10 p-2 text-slate-400" onClick={() => setMobileOpen(false)}><X size={20} /></button><SidebarContent active={active} onNavigate={navigate} isAdmin={isAdmin} onOpenAdmin={onOpenAdmin} /></aside></div>}
     <div className="min-w-0 lg:pl-72">
       <header className="sticky top-0 z-[100] max-w-full border-b border-white/[0.055] bg-[#070b16]/82 backdrop-blur-xl"><div className="flex h-20 min-w-0 max-w-full items-center gap-2 px-3 sm:gap-3 sm:px-6 xl:px-10">
         <button type="button" aria-label="Apri menu" className="shrink-0 rounded-xl border border-white/[0.08] p-2.5 text-slate-300 lg:hidden" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
