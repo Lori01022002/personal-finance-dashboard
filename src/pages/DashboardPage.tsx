@@ -42,6 +42,7 @@ type FilterPeriod = 'all' | 'month' | 'week' | 'today'
 type RecurrenceFrequency = 'none' | 'weekly' | 'monthly' | 'yearly'
 type TxDraft = { id?: string; account_id: string; currency: string; kind: TransactionKind; amount: string; category_id: string; description: string; transaction_date: string; recurrence: RecurrenceFrequency; recurrence_end: string }
 type RecurringTransaction = { id: string; user_id: string; account_id: string; category_id: string | null; currency?: string; kind: TransactionKind; amount: number; description: string | null; frequency: Exclude<RecurrenceFrequency, 'none'>; start_date: string; next_run_date: string; end_date: string | null; is_active: boolean; created_at: string; updated_at: string }
+type DetectedRecurringPayment = { id: string; merchant: string; displayName: string; amount: number; currency: string; frequency: 'weekly' | 'monthly' | 'yearly'; lastDate: string; nextDate: string; occurrences: number; categoryName: string; confidence: number; isSubscription: boolean }
 type DashboardWidgetId = 'feed' | 'goals' | 'patrimony' | 'summary' | 'metrics' | 'lanes' | 'insights' | 'upcoming' | 'accounts' | 'recent'
 type DashboardWidgetSize = 'half' | 'full'
 type FinancialGoal = { id: string; name: string; emoji: string; target: number; saved: number; createdAt: string }
@@ -779,6 +780,7 @@ export function DashboardPage({ user }: { user: User }) {
       { id: 'Panoramica', title: 'Panoramica', subtitle: 'Apri la dashboard principale', keywords: 'home dashboard riepilogo patrimonio' },
       { id: 'Conti', title: 'Conti', subtitle: 'Gestisci conti e saldi', keywords: 'banche carte saldo account' },
       { id: 'Movimenti', title: 'Movimenti', subtitle: 'Cerca, filtra e registra entrate e uscite', keywords: 'transazioni spese entrate uscite' },
+      { id: 'Ricorrenti', title: 'Ricorrenti', subtitle: 'Gestisci pagamenti pianificati e rilevati automaticamente', keywords: 'abbonamenti ricorrenze rinnovi spotify netflix rate stipendio' },
       { id: 'Calendario', title: 'Calendario', subtitle: 'Apri il calendario finanziario', keywords: 'date scadenze eventi' },
       { id: 'Importa', title: 'Importa', subtitle: 'Importa estratti conto CSV, PDF o immagini', keywords: 'csv pdf ocr estratto conto caricamento' },
       { id: 'Esporta', title: 'Esporta dati', subtitle: 'Scarica movimenti e report', keywords: 'csv excel xlsx pdf report download backup' },
@@ -1045,7 +1047,7 @@ export function DashboardPage({ user }: { user: User }) {
         </div>
 
         {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
-      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} rules={categorizationRules} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} onDeleteAccount={() => deleteUserAccount()} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Privacy e dati' ? <PrivacyDataView user={user} onOpenExport={() => setActive('Esporta')} /> : active === 'Supporto' ? <SupportView userEmail={user.email || ''} /> : active === 'Informazioni' ? <AboutView /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} exchangeRatesUpdating={exchangeRatesUpdating} exchangeRatesError={exchangeRatesError} onUpdateExchangeRates={() => void updateExchangeRates()} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} recurringTransactions={recurringTransactions} onOpenRules={() => setRulesEditorOpen(true)} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} />}
+      </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Ricorrenti' ? <RecurringCenterView transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} userId={user.id} onCreatePlanned={() => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', recurrence: 'monthly' }); setEditing(null); setActive('Movimenti') }} onOpenMovements={(merchant) => { setSearch(merchant); setPeriod('all'); setKindFilter('expense'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} rules={categorizationRules} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} onDeleteAccount={() => deleteUserAccount()} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Privacy e dati' ? <PrivacyDataView user={user} onOpenExport={() => setActive('Esporta')} /> : active === 'Supporto' ? <SupportView userEmail={user.email || ''} /> : active === 'Informazioni' ? <AboutView /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} exchangeRatesUpdating={exchangeRatesUpdating} exchangeRatesError={exchangeRatesError} onUpdateExchangeRates={() => void updateExchangeRates()} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} onOpenRules={() => setRulesEditorOpen(true)} />}
 
       {categoryEditorOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">{categoryDraft.id ? 'Modifica' : 'Nuova categoria'}</p><h2 className="mt-1 text-xl font-semibold text-white">Categoria personalizzata</h2></div><button className="icon-button" onClick={() => setCategoryEditorOpen(false)}><X size={20} /></button></div><CategoryFields value={categoryDraft} onChange={setCategoryDraft} lockKind={Boolean(categoryDraft.id && transactions.some(transaction => transaction.category_id === categoryDraft.id))} /><div className="mt-5 flex justify-end gap-2"><button className="secondary-button !w-auto px-4" onClick={() => setCategoryEditorOpen(false)}>Annulla</button><button disabled={saving} className="primary-button !w-auto px-5" onClick={() => void saveCategory()}>{saving ? 'Salvataggio…' : categoryDraft.id ? 'Salva modifiche' : 'Crea categoria'}</button></div></Card></div>}
       {editing && <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-2xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">Modifica</p><h2 className="mt-1 text-xl font-semibold text-white">Movimento</h2></div><button className="icon-button" onClick={() => setEditing(null)}><X size={20} /></button></div><TransactionFields value={editing} accounts={accounts} categories={categories.filter(c => c.kind === editing.kind)} onChange={setEditing} /><button disabled={saving} onClick={() => void saveTransaction(editing, true)} className="primary-button mt-4">Salva modifiche</button></Card></div>}
@@ -2626,8 +2628,139 @@ function projectRecurringForMonth(rules: RecurringTransaction[], monthKey: strin
   return rows
 }
 
+
+const recurringMerchantAliases: Array<[RegExp, string]> = [
+  [/NETFLIX/i, 'Netflix'], [/SPOTIFY/i, 'Spotify'], [/DISNEY/i, 'Disney+'], [/AMAZON\s*PRIME|PRIME VIDEO/i, 'Amazon Prime'],
+  [/APPLE(?:\.COM\/BILL| ONE| ICLOUD)?/i, 'Apple'], [/GOOGLE ONE/i, 'Google One'], [/YOUTUBE/i, 'YouTube Premium'],
+  [/CHATGPT|OPENAI/i, 'ChatGPT'], [/ADOBE/i, 'Adobe'], [/MICROSOFT|OFFICE 365/i, 'Microsoft 365'], [/DROPBOX/i, 'Dropbox'],
+  [/DAZN/i, 'DAZN'], [/SKY/i, 'Sky'], [/NOWTV|NOW TV/i, 'NOW'], [/GYM|PALESTRA|FITNESS/i, 'Palestra'],
+  [/TIM\b/i, 'TIM'], [/VODAFONE/i, 'Vodafone'], [/WINDTRE|WIND TRE/i, 'WindTre'], [/ILIAD/i, 'Iliad'],
+]
+
+function normalizedRecurringMerchant(description: string) {
+  const source = description.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const alias = recurringMerchantAliases.find(([pattern]) => pattern.test(source))
+  if (alias) return { key: alias[1].toUpperCase(), name: alias[1], subscription: true }
+  const cleaned = source
+    .replace(/\b(PAGAMENTO|CARTA|POS|ADDEBITO|SEPA|SDD|DIRECT DEBIT|RID|ONLINE|CONTACTLESS|N\.?\s*\d+|REF\.?\s*[A-Z0-9-]+)\b/g, ' ')
+    .replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{10,}\b/g, ' ')
+    .replace(/\b\d{3,}\b/g, ' ')
+    .replace(/[^A-Z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const words = cleaned.split(' ').filter(word => word.length > 2).slice(0, 3)
+  const key = words.join(' ')
+  const name = words.map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
+  return { key, name: name || description.trim(), subscription: false }
+}
+
+function addDaysToDate(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+function detectRecurringPayments(transactions: Transaction[], accountMap: Record<string, Account>, categoryMap: Record<string, Category>): DetectedRecurringPayment[] {
+  const groups = new Map<string, Transaction[]>()
+  for (const transaction of transactions) {
+    if (transaction.kind !== 'expense' || !transaction.description || Number(transaction.amount) <= 0) continue
+    const merchant = normalizedRecurringMerchant(transaction.description)
+    if (!merchant.key || merchant.key.length < 3) continue
+    const currency = accountMap[transaction.account_id]?.currency || 'EUR'
+    const key = `${merchant.key}::${currency}`
+    groups.set(key, [...(groups.get(key) || []), transaction])
+  }
+  const candidates: DetectedRecurringPayment[] = []
+  for (const [groupKey, rows] of groups) {
+    if (rows.length < 2) continue
+    const sorted = [...rows].sort((a, b) => a.transaction_date.localeCompare(b.transaction_date))
+    const amounts = sorted.map(row => Number(row.amount))
+    const average = amounts.reduce((sum, amount) => sum + amount, 0) / amounts.length
+    const amountVariation = Math.max(...amounts.map(amount => Math.abs(amount - average) / Math.max(average, 0.01)))
+    if (amountVariation > 0.22) continue
+    const intervals = sorted.slice(1).map((row, index) => Math.round((new Date(`${row.transaction_date}T12:00:00`).getTime() - new Date(`${sorted[index].transaction_date}T12:00:00`).getTime()) / 86400000))
+    const averageInterval = intervals.reduce((sum, value) => sum + value, 0) / intervals.length
+    let frequency: DetectedRecurringPayment['frequency'] | null = null
+    let expectedDays = 0
+    if (averageInterval >= 5 && averageInterval <= 10) { frequency = 'weekly'; expectedDays = 7 }
+    else if (averageInterval >= 20 && averageInterval <= 40) { frequency = 'monthly'; expectedDays = 30 }
+    else if (averageInterval >= 330 && averageInterval <= 400) { frequency = 'yearly'; expectedDays = 365 }
+    if (!frequency) continue
+    const intervalVariation = Math.max(...intervals.map(value => Math.abs(value - expectedDays) / expectedDays))
+    if (intervalVariation > (frequency === 'monthly' ? 0.35 : 0.22)) continue
+    const merchant = normalizedRecurringMerchant(sorted[sorted.length - 1].description || '')
+    const last = sorted[sorted.length - 1]
+    const confidence = Math.max(55, Math.min(99, Math.round(100 - amountVariation * 100 - intervalVariation * 35 + Math.min(rows.length, 5) * 2)))
+    candidates.push({
+      id: groupKey,
+      merchant: merchant.key,
+      displayName: merchant.name,
+      amount: Number(average.toFixed(2)),
+      currency: accountMap[last.account_id]?.currency || 'EUR',
+      frequency,
+      lastDate: last.transaction_date,
+      nextDate: addDaysToDate(last.transaction_date, expectedDays),
+      occurrences: rows.length,
+      categoryName: last.category_id ? categoryMap[last.category_id]?.name || 'Senza categoria' : 'Senza categoria',
+      confidence,
+      isSubscription: merchant.subscription,
+    })
+  }
+  return candidates.sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+}
+
+function RecurringCenterView({ transactions, recurringTransactions, accountMap, categoryMap, userId, onCreatePlanned, onOpenMovements, onDeleteRecurring }: { transactions: Transaction[]; recurringTransactions: RecurringTransaction[]; accountMap: Record<string, Account>; categoryMap: Record<string, Category>; userId: string; onCreatePlanned: () => void; onOpenMovements: (merchant: string) => void; onDeleteRecurring: (id: string) => void }) {
+  const [tab, setTab] = useState<'planned' | 'detected'>('planned')
+  const storageKey = `velior-ignored-recurring-${userId}`
+  const [ignored, setIgnored] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(storageKey) || '[]') } catch { return [] } })
+  const detected = useMemo(() => detectRecurringPayments(transactions, accountMap, categoryMap).filter(item => !ignored.includes(item.id)), [transactions, accountMap, categoryMap, ignored])
+  const plannedMonthly = recurringTransactions.reduce((sum, rule) => sum + (rule.kind === 'expense' ? Number(rule.amount) * (rule.frequency === 'weekly' ? 52 / 12 : rule.frequency === 'yearly' ? 1 / 12 : 1) : 0), 0)
+  const detectedMonthly = detected.reduce((sum, item) => sum + item.amount * (item.frequency === 'weekly' ? 52 / 12 : item.frequency === 'yearly' ? 1 / 12 : 1), 0)
+  const subscriptionCount = detected.filter(item => item.isSubscription).length
+  function ignore(item: DetectedRecurringPayment) {
+    const next = [...ignored, item.id]
+    setIgnored(next)
+    localStorage.setItem(storageKey, JSON.stringify(next))
+  }
+  return <>
+    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div><p className="section-kicker">Pianificazione e controllo</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Ricorrenti</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">In un solo posto trovi i movimenti programmati da te e i pagamenti che Velior riconosce dai movimenti già registrati.</p></div>
+      <button type="button" onClick={onCreatePlanned} className="primary-button !w-auto self-start px-4 sm:self-auto"><Plus size={16}/>Nuovo pianificato</button>
+    </div>
+    <div className="grid gap-4 sm:grid-cols-3">
+      <QuickStat label="Pianificati attivi" value={String(recurringTransactions.length)} note={`${formatMoney(plannedMonthly, 'EUR')} al mese in uscite`} icon={<RotateCcw size={18}/>} tone="accent" />
+      <QuickStat label="Rilevati" value={String(detected.length)} note={`${formatMoney(detectedMonthly, 'EUR')} mensili stimati`} icon={<Sparkles size={18}/>} tone="neutral" />
+      <QuickStat label="Abbonamenti" value={String(subscriptionCount)} note="Servizi riconosciuti automaticamente" icon={<BellRing size={18}/>} tone="positive" />
+    </div>
+    <Card className="mt-5 rounded-[30px] p-4 sm:p-6">
+      <div className="flex gap-1 rounded-2xl border border-white/[0.06] bg-black/10 p-1">
+        <button type="button" onClick={() => setTab('planned')} className={`flex-1 rounded-xl px-3 py-2.5 text-sm font-medium transition ${tab === 'planned' ? 'bg-blue-400/12 text-blue-200' : 'text-slate-500 hover:text-slate-200'}`}>Pianificati <span className="ml-1 text-xs opacity-60">{recurringTransactions.length}</span></button>
+        <button type="button" onClick={() => setTab('detected')} className={`flex-1 rounded-xl px-3 py-2.5 text-sm font-medium transition ${tab === 'detected' ? 'bg-blue-400/12 text-blue-200' : 'text-slate-500 hover:text-slate-200'}`}>Rilevati automaticamente <span className="ml-1 text-xs opacity-60">{detected.length}</span></button>
+      </div>
+      {tab === 'planned' ? <div className="mt-5 divide-y divide-white/[0.05]">
+        {recurringTransactions.map(rule => <div key={rule.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><RotateCcw size={19}/></div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-white">{rule.description || categoryMap[rule.category_id || '']?.name || 'Movimento ricorrente'}</p><span className="rounded-full border border-white/[0.07] px-2 py-0.5 text-[10px] text-slate-500">{rule.kind === 'income' ? 'Entrata' : 'Uscita'}</span></div><p className="mt-1 text-xs text-slate-500">{recurrenceLabel(rule.frequency)} · prossimo {dateFormatter.format(new Date(`${rule.next_run_date}T12:00:00`))} · {accountMap[rule.account_id]?.name || 'Conto'}</p></div>
+          <p className={`text-sm font-semibold ${rule.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{rule.kind === 'income' ? '+' : '−'}{formatMoney(Number(rule.amount), accountMap[rule.account_id]?.currency || 'EUR')}</p>
+          <button type="button" onClick={() => void onDeleteRecurring(rule.id)} className="icon-button self-start text-rose-300 sm:self-auto" aria-label="Disattiva ricorrenza"><Trash2 size={16}/></button>
+        </div>)}
+        {!recurringTransactions.length && <EmptyState title="Nessun movimento pianificato" description="Crea una rata, uno stipendio, un affitto o un altro movimento che deve ripetersi nel tempo." />}
+      </div> : <div className="mt-5 divide-y divide-white/[0.05]">
+        {detected.map(item => <div key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cyan-400/10 text-cyan-300">{item.isSubscription ? <BellRing size={19}/> : <Sparkles size={19}/>}</div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-white">{item.displayName}</p>{item.isSubscription && <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-[10px] font-medium text-violet-200">Abbonamento</span>}<span className="rounded-full border border-white/[0.07] px-2 py-0.5 text-[10px] text-slate-500">Affidabilità {item.confidence}%</span></div><p className="mt-1 text-xs text-slate-500">{recurrenceLabel(item.frequency)} · {item.occurrences} addebiti · prossimo stimato {dateFormatter.format(new Date(`${item.nextDate}T12:00:00`))}</p><p className="mt-1 text-[11px] text-slate-600">Categoria: {item.categoryName}</p></div>
+          <p className="text-sm font-semibold text-rose-300">−{formatMoney(item.amount, item.currency)}</p>
+          <div className="flex gap-1"><button type="button" onClick={() => onOpenMovements(item.displayName)} className="secondary-button !w-auto px-3 py-2 text-xs">Movimenti</button><button type="button" onClick={() => ignore(item)} className="icon-button" aria-label="Ignora rilevamento" title="Non è ricorrente"><X size={16}/></button></div>
+        </div>)}
+        {!detected.length && <EmptyState title="Nessun pagamento ricorrente rilevato" description="Velior li riconoscerà automaticamente quando troverà almeno due addebiti simili con una cadenza regolare." />}
+      </div>}
+    </Card>
+    <p className="mt-4 text-xs leading-5 text-slate-600">I rilevamenti automatici sono stime basate su descrizione, importo e intervallo tra i movimenti. Nessun pagamento viene creato o modificato automaticamente.</p>
+  </>
+}
+
 function MovementsView(props: any) {
-  const { transactions, accounts, categories, accountMap, categoryMap, period, setPeriod, kindFilter, setKindFilter, accountFilter, setAccountFilter, categoryFilter, setCategoryFilter, accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, addAccount, draft, setDraft, saveTransaction, saving, setEditing, deleteTransaction, recurringTransactions, onOpenRules, onDeleteRecurring } = props
+  const { transactions, accounts, categories, accountMap, categoryMap, period, setPeriod, kindFilter, setKindFilter, accountFilter, setAccountFilter, categoryFilter, setCategoryFilter, accountName, setAccountName, accountType, setAccountType, openingBalance, setOpeningBalance, addAccount, draft, setDraft, saveTransaction, saving, setEditing, deleteTransaction, onOpenRules } = props
   return <>
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="section-kicker">Gestione</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-white">Movimenti</h1><p className="mt-2 text-sm text-slate-500">Cerca, filtra, modifica e registra entrate e uscite.</p></div><button type="button" onClick={onOpenRules} className="secondary-button !w-auto self-start px-4 sm:self-auto"><WandSparkles size={16}/>Regole automatiche</button></div>
     <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
@@ -2645,7 +2778,6 @@ function MovementsView(props: any) {
       </Card>
       <div className="space-y-5">
         <Card className="rounded-[28px]"><div className="flex items-center gap-2"><Plus size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Nuovo movimento</h2></div><TransactionFields value={draft} accounts={accounts} categories={categories.filter((c: Category) => c.kind === draft.kind)} onChange={setDraft} /><button disabled={saving} onClick={() => void saveTransaction(draft)} className="primary-button mt-4">Registra movimento</button></Card>
-        {recurringTransactions.length > 0 && <Card className="rounded-[28px]"><div className="flex items-center gap-2"><RotateCcw size={18} className="text-blue-300" /><h2 className="font-semibold text-white">Ricorrenze attive</h2></div><div className="mt-4 space-y-2">{recurringTransactions.map((rule: RecurringTransaction) => <div key={rule.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-200">{rule.description || categoryMap[rule.category_id || '']?.name || 'Movimento ricorrente'}</p><p className="mt-1 text-[11px] text-slate-500">{recurrenceLabel(rule.frequency)} · prossimo {dateFormatter.format(new Date(`${rule.next_run_date}T12:00:00`))}</p></div><p className={`text-xs font-semibold ${rule.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{rule.kind === 'income' ? '+' : '−'}{formatMoney(Number(rule.amount), accountMap[rule.account_id]?.currency || 'EUR')}</p><button type="button" onClick={() => void onDeleteRecurring(rule.id)} className="icon-button" aria-label="Disattiva ricorrenza"><Trash2 size={15} /></button></div>)}</div></Card>}
       </div>
     </div>
   </>

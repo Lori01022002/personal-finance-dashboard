@@ -1,0 +1,12 @@
+VELIOR v2.13.0 — CENTRO RICORRENTI
+
+Novità:
+- nuova voce Ricorrenti nel menu laterale;
+- unica area con due schede: Pianificati e Rilevati automaticamente;
+- le vecchie ricorrenze non occupano più spazio nella pagina Movimenti;
+- rilevamento locale di abbonamenti e altri addebiti regolari;
+- stima della prossima data, frequenza, importo medio e affidabilità;
+- possibilità di ignorare i falsi positivi sul dispositivo;
+- nessun nuovo file SQL richiesto.
+
+Il rilevamento automatico usa esclusivamente i movimenti già presenti nell’account e non crea addebiti o ricorrenze nel database.
