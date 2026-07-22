@@ -1,0 +1,6 @@
+VELIOR v2.10.18 - PARSER REVOLUT
+
+- Aggiunto parser dedicato per estratti conto Revolut in italiano.
+- Riconosce automaticamente data, descrizione, denaro in uscita e denaro in entrata.
+- Ignora saldo, ID transazione, dettagli carta, riepiloghi e condizioni economiche.
+- Il parser UniCredit e il fallback generico restano invariati.

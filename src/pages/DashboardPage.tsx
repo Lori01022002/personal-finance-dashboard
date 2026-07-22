@@ -1293,7 +1293,7 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
           <a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini <ExternalLink size={14} /></a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie <ExternalLink size={14} /></a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze <ExternalLink size={14} /></a>
           <a href="/support" target="_blank" rel="noreferrer" className="secondary-button justify-center">Supporto <ExternalLink size={14} /></a>
         </div>
-        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.10.17 · allineamento pagine assistenza</p>
+        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.10.18 · allineamento pagine assistenza</p>
       </Card>
     </div>
   </section>
@@ -1344,7 +1344,7 @@ function SupportView({ userEmail }: { userEmail: string }) {
   }
   if (section === 'faq') return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => setSection('home')} className="secondary-button mb-6 !w-auto"><ChevronLeft size={15}/>Indietro</button><div className="text-center"><p className="section-kicker">Centro assistenza</p><h1 className="mt-2 text-3xl font-semibold text-white">Domande frequenti</h1></div><div className="mt-7 space-y-3">{faqs.map(([q,a]) => <details key={q} className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5"><summary className="cursor-pointer font-semibold text-white">{q}</summary><p className="mt-3 text-sm leading-6 text-slate-500">{a}</p></details>)}</div></section>
   if (section === 'contact' || section === 'bug') return <section className="mx-auto w-full max-w-3xl px-3 sm:px-6"><button onClick={() => setSection('home')} className="secondary-button mb-5 !w-auto"><ChevronLeft size={15}/>Indietro</button><p className="section-kicker">{section === 'bug' ? 'Segnalazione tecnica' : 'Assistenza'}</p><h1 className="mt-2 text-3xl font-semibold text-white">{section === 'bug' ? 'Segnala un bug' : 'Contatta il supporto'}</h1><Card className="mt-6 p-6"><label className="text-xs text-slate-500">Oggetto<input className="field mt-2" value={subject} onChange={e=>setSubject(e.target.value)} placeholder={section === 'bug' ? 'Descrivi brevemente il problema' : 'Come possiamo aiutarti?'} /></label><label className="mt-4 block text-xs text-slate-500">Messaggio<textarea className="field mt-2 min-h-40 resize-y" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Scrivi tutti i dettagli utili…" /></label><p className="mt-3 text-xs leading-5 text-slate-600">Si aprirà l’app email del dispositivo con versione di Velior e informazioni tecniche già incluse. Nessun messaggio viene inviato senza la tua conferma.</p><button onClick={() => send(section === 'bug' ? 'bug' : 'support')} className="primary-button mt-5 w-full justify-center"><Mail size={16}/>Prepara email</button></Card></section>
-  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Siamo qui per aiutarti</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Supporto</h1><p className="mt-2 text-sm text-slate-500">Trova una risposta oppure prepara una richiesta di assistenza.</p></div><div className="grid gap-4 md:grid-cols-3"><button onClick={()=>setSection('faq')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><HelpCircle className="text-blue-300"/><h2 className="mt-5 text-lg font-semibold text-white">FAQ</h2><p className="mt-2 text-sm leading-6 text-slate-500">Risposte rapide alle domande più frequenti.</p></Card></button><button onClick={()=>setSection('contact')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Mail className="text-cyan-300"/><h2 className="mt-5 text-lg font-semibold text-white">Contatta il supporto</h2><p className="mt-2 text-sm leading-6 text-slate-500">Prepara un messaggio per ricevere assistenza.</p></Card></button><button onClick={()=>setSection('bug')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Bug className="text-rose-300"/><h2 className="mt-5 text-lg font-semibold text-white">Segnala un bug</h2><p className="mt-2 text-sm leading-6 text-slate-500">Inviaci i dettagli di un problema tecnico.</p></Card></button></div><Card className="mt-5 p-5"><div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="text-slate-500">Versione applicazione</span><span className="font-medium text-slate-200">Velior 2.10.17 · allineamento pagine assistenza</span></div></Card></section>
+  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Siamo qui per aiutarti</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Supporto</h1><p className="mt-2 text-sm text-slate-500">Trova una risposta oppure prepara una richiesta di assistenza.</p></div><div className="grid gap-4 md:grid-cols-3"><button onClick={()=>setSection('faq')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><HelpCircle className="text-blue-300"/><h2 className="mt-5 text-lg font-semibold text-white">FAQ</h2><p className="mt-2 text-sm leading-6 text-slate-500">Risposte rapide alle domande più frequenti.</p></Card></button><button onClick={()=>setSection('contact')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Mail className="text-cyan-300"/><h2 className="mt-5 text-lg font-semibold text-white">Contatta il supporto</h2><p className="mt-2 text-sm leading-6 text-slate-500">Prepara un messaggio per ricevere assistenza.</p></Card></button><button onClick={()=>setSection('bug')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Bug className="text-rose-300"/><h2 className="mt-5 text-lg font-semibold text-white">Segnala un bug</h2><p className="mt-2 text-sm leading-6 text-slate-500">Inviaci i dettagli di un problema tecnico.</p></Card></button></div><Card className="mt-5 p-5"><div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="text-slate-500">Versione applicazione</span><span className="font-medium text-slate-200">Velior 2.10.18 · allineamento pagine assistenza</span></div></Card></section>
 }
 
 function AboutView() {
@@ -1794,6 +1794,94 @@ function parseUniCreditPdfRows(lines: PdfExtractedLine[], categories: Category[]
 }
 
 
+function parseRevolutDate(value: string) {
+  const months: Record<string, string> = {
+    gen: '01', feb: '02', mar: '03', apr: '04', mag: '05', giu: '06',
+    lug: '07', ago: '08', set: '09', ott: '10', nov: '11', dic: '12',
+  }
+  const normalized = value.toLowerCase().replace(/\s+/g, ' ').trim()
+  const match = normalized.match(/\b(\d{1,2})\s+(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\s+(\d{4})\b/)
+  if (!match) return ''
+  const month = months[match[2]]
+  if (!month) return ''
+  const date = `${match[3]}-${month}-${match[1].padStart(2, '0')}`
+  return Number.isNaN(new Date(`${date}T12:00:00`).getTime()) ? '' : date
+}
+
+function parseRevolutAmount(value: string) {
+  const match = value.match(/-?\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})/)
+  if (!match) return null
+  const parsed = Number(match[0].replace(/[.\s]/g, '').replace(',', '.'))
+  return Number.isFinite(parsed) ? Math.abs(parsed) : null
+}
+
+function cleanRevolutDescription(value: string) {
+  return value
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:Data|Descrizione|Denaro in uscita|Denaro in entrata|Saldo)\s*/i, '')
+    .trim()
+}
+
+function parseRevolutPdfRows(lines: PdfExtractedLine[], categories: Category[]) {
+  const parsed: ImportRow[] = []
+
+  lines.forEach((line, index) => {
+    const dateText = pdfColumnText(line, 35, 105)
+    const date = parseRevolutDate(dateText)
+    if (!date) return
+
+    const description = cleanRevolutDescription(pdfColumnText(line, 105, 330))
+    if (!description) return
+
+    const expenseAmount = parseRevolutAmount(pdfColumnText(line, 330, 410))
+    let incomeAmount = parseRevolutAmount(pdfColumnText(line, 410, 505))
+
+    // Revolut mostra alcune conversioni come importo netto sulla riga principale e,
+    // subito sotto, costo e importo lordo. Separiamo la commissione per far tornare
+    // i totali dell'estratto conto senza includere saldo o controvalore estero.
+    let conversionFee: number | null = null
+    if (/^conversione\b/i.test(description) && incomeAmount != null) {
+      const detailLines = lines.slice(index + 1, index + 4).filter(detail => detail.page === line.page)
+      const costLine = detailLines.find(detail => /^Costo:/i.test(pdfColumnText(detail, 105, 330)))
+      if (costLine) {
+        conversionFee = parseRevolutAmount(pdfColumnText(costLine, 105, 330))
+        const grossIncome = parseRevolutAmount(pdfColumnText(costLine, 410, 505))
+        if (grossIncome != null && grossIncome > incomeAmount) incomeAmount = grossIncome
+      }
+    }
+
+    const amount = incomeAmount ?? expenseAmount
+    if (!amount || amount <= 0) return
+
+    const kind: TransactionKind = incomeAmount != null ? 'income' : 'expense'
+
+    parsed.push({
+      id: `revolut-${line.page}-${index}-${date}-${amount}`,
+      date,
+      description,
+      amount,
+      kind,
+      category_id: suggestCategory(description, kind, categories),
+      selected: true,
+    })
+
+    if (conversionFee && conversionFee > 0) {
+      const feeDescription = `Commissione ${description}`
+      parsed.push({
+        id: `revolut-fee-${line.page}-${index}-${date}-${conversionFee}`,
+        date,
+        description: feeDescription,
+        amount: conversionFee,
+        kind: 'expense',
+        category_id: suggestCategory(feeDescription, 'expense', categories),
+        selected: true,
+      })
+    }
+  })
+
+  return parsed
+}
+
 function normalizeOcrLines(text: string) {
   const raw = text.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const result: string[] = []
@@ -1987,7 +2075,11 @@ function ImportView({ accounts, categories, transactions, userId, saving, onImpo
           setFileType('pdf')
           const bank = detectPdfBank(allText)
           setDetectedBank(bank)
-          parsed = bank === 'UniCredit' ? parseUniCreditPdfRows(lines, categories) : parsePdfRows(lines.map(line => line.text), categories)
+          parsed = bank === 'UniCredit'
+            ? parseUniCreditPdfRows(lines, categories)
+            : bank === 'Revolut'
+              ? parseRevolutPdfRows(lines, categories)
+              : parsePdfRows(lines.map(line => line.text), categories)
         }
         if (!parsed.length) {
           setFileType('ocr')
