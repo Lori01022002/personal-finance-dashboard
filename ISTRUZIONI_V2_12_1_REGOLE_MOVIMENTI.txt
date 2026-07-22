@@ -1,0 +1,9 @@
+VELIOR v2.12.1 — REGOLE AUTOMATICHE NEI MOVIMENTI
+
+Modifiche:
+- rimossa la voce "Regole automatiche" dal menu laterale;
+- rimossa la scorciatoia dalle Impostazioni;
+- aggiunto il pulsante "Regole automatiche" nella pagina Movimenti;
+- le regole si aprono in una finestra modale senza lasciare la pagina Movimenti;
+- creazione, attivazione/disattivazione ed eliminazione delle regole restano invariate;
+- nessuna modifica SQL richiesta rispetto alla v2.12.0.
