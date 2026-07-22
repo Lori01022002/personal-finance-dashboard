@@ -1174,7 +1174,7 @@ function AccountsView({ accounts, transactions, baseCurrency, exchangeRates, sav
 }
 
 function AccountCreateForm({ accountName, setAccountName, accountType, setAccountType, accountCurrency, setAccountCurrency, openingBalance, setOpeningBalance, saving, onCancel, onSubmit }: { accountName: string; setAccountName: (value: string) => void; accountType: AccountType; setAccountType: (value: AccountType) => void; accountCurrency: CurrencyCode; setAccountCurrency: (value: CurrencyCode) => void; openingBalance: string; setOpeningBalance: (value: string) => void; saving: boolean; onCancel: () => void; onSubmit: () => void }) {
-  return <div><div><p className="section-kicker">Nuova disponibilità</p><h2 className="mt-1 text-xl font-semibold text-white">Aggiungi conto</h2><p className="mt-2 text-sm text-slate-600">Inserisci il saldo reale alla data di creazione. I movimenti successivi aggiorneranno automaticamente la disponibilità.</p></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><input className="field" placeholder="Nome del conto" value={accountName} onChange={event => setAccountName(event.target.value)} /><select className="field" value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select className="field" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value as CurrencyCode)}>{supportedCurrencies.map(code => <option key={code} value={code}>{code} · {currencyLabels[code]}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={event => setOpeningBalance(event.target.value)} /></div><div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={onCancel}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={onSubmit}><Plus size={16} />Crea conto</button></div></div>
+  return <div><div><p className="section-kicker">Nuova disponibilità</p><h2 className="mt-1 text-xl font-semibold text-white">Aggiungi conto</h2><p className="mt-2 text-sm text-slate-600">Inserisci il saldo reale alla data di creazione. I movimenti successivi aggiorneranno automaticamente la disponibilità.</p></div><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><input className="field" placeholder="Nome del conto" value={accountName} onChange={event => setAccountName(event.target.value)} /><select className="field" value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{Object.entries(accountTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select className="field" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value as CurrencyCode)}>{supportedCurrencies.map(code => <option key={code} value={code}>{code} · {currencyLabels[code]}</option>)}</select><input className="field" inputMode="decimal" placeholder="Saldo iniziale" value={openingBalance} onChange={event => setOpeningBalance(event.target.value)} /></div><div className="mt-4 flex justify-end gap-2"><button className="secondary-button" onClick={onCancel}>Annulla</button><button disabled={saving} className="primary-button !w-auto flex items-center gap-2" onClick={onSubmit}><Plus size={16} />Crea conto</button></div></div>
 }
 
 function GoalsView({ goals, averageMonthlySavings, onCreate, onEdit, onDelete }: { goals: FinancialGoal[]; averageMonthlySavings: number; onCreate: () => void; onEdit: (goal: FinancialGoal) => void; onDelete: (id: string) => void }) {
@@ -1232,7 +1232,7 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Aspetto</p>
         <h2 className="mt-2 text-lg font-semibold text-white">Tema dell’interfaccia</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500">La modifica viene applicata subito e salvata sul dispositivo.</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {themes.map(({ id, label, description, icon: Icon }) => {
             const selected = preferences.theme === id
             return <button key={id} type="button" aria-pressed={selected} onClick={() => setPreferences({ ...preferences, theme: id })} className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${selected ? 'border-blue-400/45 bg-blue-400/10 ring-2 ring-blue-400/10' : 'border-white/[0.075] bg-white/[0.025] hover:bg-white/[0.05]'}`}>
@@ -1288,12 +1288,12 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Informazioni legali</p>
         <h2 className="mt-2 text-lg font-semibold text-white">Privacy, termini e assistenza</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500">Velior è uno strumento informativo e non offre consulenza finanziaria, fiscale, legale o bancaria.</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy <ExternalLink size={14} /></a>
-          <a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini <ExternalLink size={14} /></a>
+          <a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini <ExternalLink size={14} /></a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie <ExternalLink size={14} /></a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze <ExternalLink size={14} /></a>
           <a href="/support" target="_blank" rel="noreferrer" className="secondary-button justify-center">Supporto <ExternalLink size={14} /></a>
         </div>
-        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.10.2 · Fix layout aggiornamento valute</p>
+        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.10.14 · Compliance & Trust</p>
       </Card>
     </div>
   </section>

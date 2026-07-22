@@ -133,6 +133,7 @@ export function LandingPage({ signedIn }: LandingPageProps) {
             <div className="mt-7 flex flex-wrap gap-3 text-sm font-semibold">
               <a href="/privacy" className="rounded-xl bg-slate-100 px-4 py-2.5 text-slate-800 hover:bg-slate-200">Privacy</a>
               <a href="/terms" className="rounded-xl bg-slate-100 px-4 py-2.5 text-slate-800 hover:bg-slate-200">Termini</a>
+              <a href="/cookies" className="rounded-xl bg-slate-100 px-4 py-2.5 text-slate-800 hover:bg-slate-200">Cookie</a>
               <a href="/account-delete" className="rounded-xl bg-slate-100 px-4 py-2.5 text-slate-800 hover:bg-slate-200">Cancellazione account</a>
             </div>
           </div>
@@ -155,6 +156,8 @@ export function LandingPage({ signedIn }: LandingPageProps) {
           <div className="flex flex-wrap gap-5">
             <a href="/privacy" className="hover:text-slate-900">Privacy</a>
             <a href="/terms" className="hover:text-slate-900">Termini</a>
+            <a href="/cookies" className="hover:text-slate-900">Cookie</a>
+            <a href="/licenses" className="hover:text-slate-900">Licenze</a>
             <a href="/support" className="hover:text-slate-900">Supporto</a>
             <a href="/account-delete" className="hover:text-slate-900">Elimina account</a>
           </div>

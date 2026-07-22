@@ -20,6 +20,7 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [marketingConsent, setMarketingConsent] = useState(false)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -71,6 +72,10 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
           birth_year: birthYear ? Number(birthYear) : null,
           accepted_terms_at: new Date().toISOString(),
           privacy_acknowledged_at: new Date().toISOString(),
+          terms_version: '2026-07-22',
+          privacy_version: '2026-07-22',
+          marketing_consent: marketingConsent,
+          marketing_consent_at: marketingConsent ? new Date().toISOString() : null,
         },
       },
     })
@@ -176,10 +181,15 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
             <input className={inputClass} id="signup-new-password" name="new-password" autoComplete="new-password" type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             <input className={inputClass} id="signup-confirm-password" name="confirm-password" autoComplete="new-password" type="password" placeholder="Conferma password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
             <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-sm leading-5 text-slate-300">
-              <input type="checkbox" className="mt-1 h-4 w-4 accent-blue-400" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required />
-              <span>Accetto i <a href="/terms" target="_blank" rel="noreferrer" className="text-blue-300 underline">Termini di utilizzo</a> e dichiaro di aver letto l’<a href="/privacy" target="_blank" rel="noreferrer" className="text-blue-300 underline">Informativa sulla privacy</a>.</span>
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-blue-400" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required />
+              <span>Ho letto e accetto i <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-blue-300 underline underline-offset-2">Termini di Servizio</a> e l’<a href="/privacy" target="_blank" rel="noreferrer" className="font-medium text-blue-300 underline underline-offset-2">Informativa sulla Privacy</a>. <span className="text-slate-500">Obbligatorio.</span></span>
             </label>
-            <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
+            <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-sm leading-5 text-slate-400">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-blue-400" checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)} />
+              <span>Desidero ricevere aggiornamenti, novità e comunicazioni relative a Velior. <span className="text-slate-500">Facoltativo.</span></span>
+            </label>
+            <p className="px-1 text-xs leading-5 text-slate-500">Puoi revocare in qualsiasi momento il consenso alle comunicazioni facoltative. L’accettazione dei documenti legali è necessaria per creare l’account.</p>
+            <button type="submit" disabled={loading || !acceptedTerms} aria-disabled={loading || !acceptedTerms} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">
               {loading ? 'Attendi…' : 'Registrati'}
             </button>
             {message && <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">{message}</p>}

@@ -1,0 +1,26 @@
+VELIOR 2.10.14 — COMPLIANCE & TRUST
+
+Modifiche inserite partendo dalla v2.10.13 funzionante:
+
+1. Registrazione
+- Accettazione obbligatoria di Termini di Servizio e Informativa sulla Privacy.
+- Il pulsante Registrati resta disabilitato finché la casella obbligatoria non è selezionata.
+- Consenso separato e facoltativo per aggiornamenti e comunicazioni Velior.
+- Data e versione dei documenti accettati salvate nei metadati dell'utente Supabase.
+
+2. Documenti legali
+- Informativa sulla Privacy ampliata.
+- Termini di Servizio ampliati.
+- Nuova Cookie Policy.
+- Nuova pagina Licenze Open Source.
+
+3. Cookie tecnici
+- Banner informativo mostrato alla prima apertura.
+- Il pulsante Continua memorizza localmente soltanto la presa visione.
+- Nessun cookie pubblicitario o di profilazione viene attivato dal banner.
+
+4. Collegamenti
+- Link a Privacy, Termini, Cookie, Licenze e Supporto nel sito e nelle impostazioni.
+
+NOTA IMPORTANTE
+I testi legali sono predisposti per la fase di test. Prima della pubblicazione commerciale vanno verificati da un professionista e completati con i dati definitivi del titolare del trattamento e del fornitore del servizio.
