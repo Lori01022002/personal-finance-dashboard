@@ -18,6 +18,8 @@ import {
   Users,
   WalletCards,
   XCircle,
+  Archive,
+  MailCheck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Card } from '../components/Card'
@@ -70,6 +72,9 @@ type PrivacyRequest = {
   created_at: string
   updated_at: string
   completed_at: string | null
+  workflow_steps: Record<string, boolean> | null
+  archive_generated_at: string | null
+  delivery_sent_at: string | null
 }
 
 type AdminTab = 'overview' | 'tickets' | 'privacy'
@@ -101,6 +106,41 @@ const privacyStatusLabels = {
   completed: 'Completata',
   rejected: 'Rifiutata',
 } as const
+
+const privacyWorkflowSteps: Record<PrivacyRequest['request_type'], Array<{ key: string; label: string }>> = {
+  access: [
+    { key: 'identity_verified', label: 'Identità verificata' },
+    { key: 'data_collected', label: 'Dati raccolti e controllati' },
+    { key: 'response_prepared', label: 'Risposta preparata' },
+    { key: 'response_sent', label: 'Risposta inviata all’utente' },
+  ],
+  portability: [
+    { key: 'identity_verified', label: 'Identità verificata' },
+    { key: 'archive_generated', label: 'Archivio GDPR generato' },
+    { key: 'archive_verified', label: 'Archivio controllato' },
+    { key: 'delivery_sent', label: 'Link o file inviato all’utente' },
+  ],
+  rectification: [
+    { key: 'identity_verified', label: 'Identità verificata' },
+    { key: 'request_details_verified', label: 'Dati da rettificare verificati' },
+    { key: 'data_updated', label: 'Rettifica eseguita' },
+    { key: 'confirmation_sent', label: 'Conferma inviata all’utente' },
+  ],
+  restriction: [
+    { key: 'identity_verified', label: 'Identità verificata' },
+    { key: 'scope_verified', label: 'Ambito della limitazione verificato' },
+    { key: 'processing_restricted', label: 'Trattamento limitato' },
+    { key: 'confirmation_sent', label: 'Conferma inviata all’utente' },
+  ],
+  deletion: [
+    { key: 'identity_verified', label: 'Identità verificata' },
+    { key: 'data_inventory_checked', label: 'Dati e servizi collegati controllati' },
+    { key: 'database_deleted', label: 'Dati applicativi eliminati' },
+    { key: 'storage_deleted', label: 'File nello Storage eliminati' },
+    { key: 'auth_deleted', label: 'Account Auth eliminato' },
+    { key: 'confirmation_sent', label: 'Conferma finale inviata' },
+  ],
+}
 
 export function AdminPage({ user }: { user: User }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null)
@@ -200,6 +240,14 @@ export function AdminPage({ user }: { user: User }) {
   }
 
   async function updatePrivacyRequest(request: PrivacyRequest, status: PrivacyRequest['status']) {
+    if (status === 'completed') {
+      const steps = privacyWorkflowSteps[request.request_type]
+      const missing = steps.filter((step) => !(request.workflow_steps || {})[step.key])
+      if (missing.length) {
+        window.alert(`Completa prima la checklist: ${missing.map((step) => step.label).join(', ')}`)
+        return
+      }
+    }
     setSavingPrivacy(true)
     const payload = {
       status,
@@ -210,7 +258,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update(payload)
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -231,7 +279,41 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update({ admin_note: privacyNote.trim() || null })
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
+      .single()
+    setSavingPrivacy(false)
+    if (result.error) return window.alert(result.error.message)
+    const next: PrivacyRequest = { ...request, ...result.data }
+    setPrivacyRequests((items) => items.map((item) => item.id === next.id ? next : item))
+    setSelectedPrivacy(next)
+  }
+
+  async function togglePrivacyWorkflowStep(request: PrivacyRequest, key: string) {
+    const nextSteps = { ...(request.workflow_steps || {}), [key]: !(request.workflow_steps || {})[key] }
+    setSavingPrivacy(true)
+    const result = await supabase
+      .from('privacy_requests')
+      .update({ workflow_steps: nextSteps })
+      .eq('id', request.id)
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
+      .single()
+    setSavingPrivacy(false)
+    if (result.error) return window.alert(result.error.message)
+    const next: PrivacyRequest = { ...request, ...result.data }
+    setPrivacyRequests((items) => items.map((item) => item.id === next.id ? next : item))
+    setSelectedPrivacy(next)
+  }
+
+  async function markPrivacyMilestone(request: PrivacyRequest, field: 'archive_generated_at' | 'delivery_sent_at') {
+    const now = new Date().toISOString()
+    const stepKey = field === 'archive_generated_at' ? 'archive_generated' : 'delivery_sent'
+    const nextSteps = { ...(request.workflow_steps || {}), [stepKey]: true }
+    setSavingPrivacy(true)
+    const result = await supabase
+      .from('privacy_requests')
+      .update({ [field]: now, workflow_steps: nextSteps })
+      .eq('id', request.id)
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -298,7 +380,10 @@ export function AdminPage({ user }: { user: User }) {
         <div className="grid gap-3 md:grid-cols-[1fr_auto_auto]"><div className="relative"><Search className="absolute left-3 top-3.5 text-slate-600" size={16}/><input className="field pl-10" value={privacyQuery} onChange={(event) => setPrivacyQuery(event.target.value)} placeholder="Cerca email, nome, tipo o nota"/></div><select className="field" value={privacyStatusFilter} onChange={(event) => setPrivacyStatusFilter(event.target.value)}><option value="all">Tutti gli stati</option>{Object.entries(privacyStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select className="field" value={privacyTypeFilter} onChange={(event) => setPrivacyTypeFilter(event.target.value)}><option value="all">Tutti i diritti</option>{Object.entries(privacyTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)]">
           <Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase text-slate-600"><tr><th className="px-4 py-3">Richiesta</th><th className="px-4 py-3">Utente</th><th className="px-4 py-3">Data</th><th className="px-4 py-3">Stato</th><th className="px-4 py-3">Aggiornata</th></tr></thead><tbody>{filteredPrivacy.map((request) => <tr key={request.id} onClick={() => setSelectedPrivacy(request)} className={`cursor-pointer border-b border-white/[0.04] hover:bg-white/[0.025] ${selectedPrivacy?.id === request.id ? 'bg-blue-400/[0.06]' : ''}`}><td className="px-4 py-4 font-medium">{privacyTypeLabels[request.request_type]}</td><td className="px-4 py-4"><div>{[request.first_name, request.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</div><div className="mt-1 text-xs text-slate-500">{request.user_email || request.user_id}</div></td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.created_at))}</td><td className="px-4 py-4 text-slate-400">{privacyStatusLabels[request.status]}</td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.updated_at))}</td></tr>)}</tbody></table>{!filteredPrivacy.length && <p className="p-8 text-center text-sm text-slate-500">Nessuna richiesta privacy corrispondente.</p>}</div></Card>
-          <Card className="h-fit p-5">{selectedPrivacy ? <><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Richiesta GDPR</p><h3 className="mt-2 text-xl font-semibold">{privacyTypeLabels[selectedPrivacy.request_type]}</h3></div><FileCheck2 className="text-blue-300"/></div><div className="mt-5 space-y-3 text-sm"><p><span className="text-slate-600">Utente:</span> {[selectedPrivacy.first_name, selectedPrivacy.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</p><p><span className="text-slate-600">Email:</span> {selectedPrivacy.user_email || 'Non disponibile'}</p><p><span className="text-slate-600">Ricevuta:</span> {dateTime.format(new Date(selectedPrivacy.created_at))}</p><p><span className="text-slate-600">Stato:</span> {privacyStatusLabels[selectedPrivacy.status]}</p>{selectedPrivacy.completed_at && <p><span className="text-slate-600">Conclusa:</span> {dateTime.format(new Date(selectedPrivacy.completed_at))}</p>}<label className="block"><span className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Nota amministratore</span><textarea className="field min-h-32 resize-y" value={privacyNote} onChange={(event) => setPrivacyNote(event.target.value)} placeholder="Annota verifiche, azioni eseguite o motivo del rifiuto."/></label><button disabled={savingPrivacy} onClick={() => void savePrivacyNote(selectedPrivacy)} className="secondary-button w-full justify-center">Salva nota</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'processing')} className="secondary-button justify-center"><Clock3 size={15}/>Prendi in carico</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'completed')} className="primary-button justify-center"><CheckCircle2 size={15}/>Completata</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'submitted')} className="secondary-button justify-center">Riapri</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'rejected')} className="secondary-button justify-center"><XCircle size={15}/>Rifiuta</button></div></> : <div className="py-12 text-center text-sm text-slate-500">Seleziona una richiesta per gestirla.</div>}</Card>
+          <Card className="h-fit p-5">{selectedPrivacy ? <><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Richiesta GDPR</p><h3 className="mt-2 text-xl font-semibold">{privacyTypeLabels[selectedPrivacy.request_type]}</h3></div><FileCheck2 className="text-blue-300"/></div><div className="mt-5 space-y-3 text-sm"><p><span className="text-slate-600">Utente:</span> {[selectedPrivacy.first_name, selectedPrivacy.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</p><p><span className="text-slate-600">Email:</span> {selectedPrivacy.user_email || 'Non disponibile'}</p><p><span className="text-slate-600">Ricevuta:</span> {dateTime.format(new Date(selectedPrivacy.created_at))}</p><p><span className="text-slate-600">Stato:</span> {privacyStatusLabels[selectedPrivacy.status]}</p>{selectedPrivacy.completed_at && <p><span className="text-slate-600">Conclusa:</span> {dateTime.format(new Date(selectedPrivacy.completed_at))}</p>}</div>
+            <div className="mt-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Workflow operativo</p><p className="mt-1 text-xs text-slate-500">Completa ogni passaggio prima di chiudere la richiesta.</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-xs text-blue-300">{privacyWorkflowSteps[selectedPrivacy.request_type].filter((step) => (selectedPrivacy.workflow_steps || {})[step.key]).length}/{privacyWorkflowSteps[selectedPrivacy.request_type].length}</span></div><div className="mt-4 space-y-2">{privacyWorkflowSteps[selectedPrivacy.request_type].map((step) => { const checked = Boolean((selectedPrivacy.workflow_steps || {})[step.key]); return <button key={step.key} disabled={savingPrivacy} onClick={() => void togglePrivacyWorkflowStep(selectedPrivacy, step.key)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm transition ${checked ? 'border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-200' : 'border-white/[0.06] bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-400/[0.04]'}`}><span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${checked ? 'border-emerald-400/30 bg-emerald-400/15' : 'border-white/15'}`}>{checked && <CheckCircle2 size={14}/>}</span>{step.label}</button>})}</div></div>
+            {selectedPrivacy.request_type === 'portability' && <div className="mt-4 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void markPrivacyMilestone(selectedPrivacy, 'archive_generated_at')} className="secondary-button justify-center"><Archive size={15}/>Segna archivio generato</button><button disabled={savingPrivacy} onClick={() => void markPrivacyMilestone(selectedPrivacy, 'delivery_sent_at')} className="secondary-button justify-center"><MailCheck size={15}/>Segna invio effettuato</button>{selectedPrivacy.archive_generated_at && <p className="text-xs text-slate-500">Archivio: {dateTime.format(new Date(selectedPrivacy.archive_generated_at))}</p>}{selectedPrivacy.delivery_sent_at && <p className="text-xs text-slate-500">Invio: {dateTime.format(new Date(selectedPrivacy.delivery_sent_at))}</p>}</div>}
+            <div className="mt-5 space-y-3"><label className="block"><span className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Nota amministratore</span><textarea className="field min-h-32 resize-y" value={privacyNote} onChange={(event) => setPrivacyNote(event.target.value)} placeholder="Annota verifiche, azioni eseguite o motivo del rifiuto."/></label><button disabled={savingPrivacy} onClick={() => void savePrivacyNote(selectedPrivacy)} className="secondary-button w-full justify-center">Salva nota</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'processing')} className="secondary-button justify-center"><Clock3 size={15}/>Prendi in carico</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'completed')} className="primary-button justify-center"><CheckCircle2 size={15}/>Completata</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'submitted')} className="secondary-button justify-center">Riapri</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'rejected')} className="secondary-button justify-center"><XCircle size={15}/>Rifiuta</button></div></> : <div className="py-12 text-center text-sm text-slate-500">Seleziona una richiesta per gestirla.</div>}</Card>
         </div>
       </>}
     </main>

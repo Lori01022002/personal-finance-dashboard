@@ -1,0 +1,16 @@
+VELIOR v2.14.2 — WORKFLOW GUIDATO GDPR
+
+1. Carica il progetto su GitHub/Vercel.
+2. In Supabase > SQL Editor esegui, dopo gli script precedenti:
+   supabase/privacy_workflow_v2_14_2.sql
+3. Apri Amministrazione > Privacy.
+
+NOVITÀ
+- Checklist diversa per accesso, portabilità, rettifica, limitazione e cancellazione.
+- Salvataggio automatico di ogni passaggio nel database.
+- Contatore avanzamento della pratica.
+- Tracciamento della generazione archivio e dell'invio per la portabilità.
+- Una pratica non può essere segnata come completata finché la checklist non è conclusa.
+
+NOTA
+I pulsanti "Segna archivio generato" e "Segna invio effettuato" registrano l'operazione, ma non generano ancora automaticamente un file né inviano email. Queste automazioni richiederanno una funzione server sicura.
