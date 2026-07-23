@@ -74,6 +74,11 @@ type PrivacyRequest = {
   workflow_steps: Record<string, boolean> | null
   archive_generated_at: string | null
   delivery_sent_at: string | null
+  request_details: Record<string, unknown> | null
+  resolution_details: Record<string, unknown> | null
+  birth_year: number | null
+  processing_restricted: boolean
+  restriction_applied_at: string | null
 }
 
 type AdminTab = 'overview' | 'tickets' | 'privacy'
@@ -111,7 +116,7 @@ const privacyWorkflowSteps: Record<PrivacyRequest['request_type'], Array<{ key: 
     { key: 'identity_verified', label: 'Identità verificata' },
     { key: 'data_collected', label: 'Dati raccolti e controllati' },
     { key: 'response_prepared', label: 'Risposta preparata' },
-    { key: 'response_sent', label: 'Risposta inviata all’utente' },
+    { key: 'response_sent', label: 'Riscontro preparato per la consegna' },
   ],
   portability: [
     { key: 'identity_verified', label: 'Identità verificata' },
@@ -123,13 +128,13 @@ const privacyWorkflowSteps: Record<PrivacyRequest['request_type'], Array<{ key: 
     { key: 'identity_verified', label: 'Identità verificata' },
     { key: 'request_details_verified', label: 'Dati da rettificare verificati' },
     { key: 'data_updated', label: 'Rettifica eseguita' },
-    { key: 'confirmation_sent', label: 'Conferma inviata all’utente' },
+    { key: 'confirmation_sent', label: 'Conferma preparata per la consegna' },
   ],
   restriction: [
     { key: 'identity_verified', label: 'Identità verificata' },
     { key: 'scope_verified', label: 'Ambito della limitazione verificato' },
     { key: 'processing_restricted', label: 'Trattamento limitato' },
-    { key: 'confirmation_sent', label: 'Conferma inviata all’utente' },
+    { key: 'confirmation_sent', label: 'Conferma preparata per la consegna' },
   ],
   deletion: [
     { key: 'identity_verified', label: 'Identità verificata' },
@@ -222,6 +227,11 @@ export function AdminPage({ user }: { user: User }) {
   const [loading, setLoading] = useState(true)
   const [savingPrivacy, setSavingPrivacy] = useState(false)
   const [completingPortability, setCompletingPortability] = useState(false)
+  const [completingPrivacyAction, setCompletingPrivacyAction] = useState(false)
+  const [rectificationFirstName, setRectificationFirstName] = useState('')
+  const [rectificationLastName, setRectificationLastName] = useState('')
+  const [rectificationBirthYear, setRectificationBirthYear] = useState('')
+  const [restrictionReason, setRestrictionReason] = useState('')
   const [error, setError] = useState('')
   const [tab, setTab] = useState<AdminTab>('overview')
   const [query, setQuery] = useState('')
@@ -275,6 +285,15 @@ export function AdminPage({ user }: { user: User }) {
   useEffect(() => {
     setPrivacyNote(selectedPrivacy?.admin_note || '')
   }, [selectedPrivacy?.id, selectedPrivacy?.admin_note])
+
+  useEffect(() => {
+    if (!selectedPrivacy) return
+    const details = selectedPrivacy.request_details || {}
+    setRectificationFirstName(String(details.first_name ?? selectedPrivacy.first_name ?? ''))
+    setRectificationLastName(String(details.last_name ?? selectedPrivacy.last_name ?? ''))
+    setRectificationBirthYear(String(details.birth_year ?? selectedPrivacy.birth_year ?? ''))
+    setRestrictionReason(String(details.reason ?? ''))
+  }, [selectedPrivacy?.id])
 
   const filtered = useMemo(
     () => tickets.filter((ticket) =>
@@ -330,7 +349,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update(payload)
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,request_details,resolution_details')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -351,7 +370,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update({ admin_note: privacyNote.trim() || null })
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,request_details,resolution_details')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -367,13 +386,94 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update({ workflow_steps: nextSteps })
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,request_details,resolution_details')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
     const next: PrivacyRequest = { ...request, ...result.data }
     setPrivacyRequests((items) => items.map((item) => item.id === next.id ? next : item))
     setSelectedPrivacy(next)
+  }
+
+  function downloadGdprArchive(payload: GdprExportPayload, prefix: 'accesso' | 'portabilita') {
+    const files = [
+      { name: 'LEGGIMI.txt', content: `Riscontro GDPR Velior\nGenerato: ${payload.generated_at}\nRichiesta: ${payload.request_id}\nTipo: ${prefix}\n\nL'archivio contiene una copia leggibile dei dati personali associati all'account.\n` },
+      { name: 'dati-completi.json', content: JSON.stringify(payload, null, 2) },
+      { name: 'profilo.json', content: JSON.stringify({ user: payload.user, profile: payload.profile }, null, 2) },
+      { name: 'conti.csv', content: csvFromRows(payload.accounts) },
+      { name: 'categorie.csv', content: csvFromRows(payload.categories) },
+      { name: 'movimenti.csv', content: csvFromRows(payload.transactions) },
+      { name: 'movimenti-ricorrenti.csv', content: csvFromRows(payload.recurring_transactions) },
+      { name: 'regole-categorizzazione.csv', content: csvFromRows(payload.categorization_rules) },
+      { name: 'consensi-privacy.csv', content: csvFromRows(payload.privacy_consents) },
+      { name: 'richieste-privacy.csv', content: csvFromRows(payload.privacy_requests) },
+    ]
+    const blob = createStoredZip(files)
+    const email = String(payload.user.email || 'utente').replace(/[^a-z0-9._-]+/gi, '_')
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `velior-${prefix}-${email}-${new Date().toISOString().slice(0, 10)}.zip`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  async function completeAccessRequest(request: PrivacyRequest) {
+    if (request.request_type !== 'access') return
+    if (!window.confirm('Generare il pacchetto di accesso ai dati e completare la richiesta?')) return
+    setCompletingPrivacyAction(true)
+    const exportResult = await supabase.rpc('admin_generate_gdpr_export', { target_request_id: request.id })
+    if (exportResult.error) {
+      setCompletingPrivacyAction(false)
+      return window.alert(exportResult.error.message)
+    }
+    downloadGdprArchive(exportResult.data as GdprExportPayload, 'accesso')
+    const result = await supabase.rpc('admin_complete_gdpr_request', { target_request_id: request.id, action_payload: {} })
+    setCompletingPrivacyAction(false)
+    if (result.error) return window.alert(result.error.message)
+    await loadAdminData()
+    window.alert('Pacchetto generato e richiesta di accesso completata. Ora puoi inviare manualmente lo ZIP all’utente.')
+  }
+
+  async function completeRectificationRequest(request: PrivacyRequest) {
+    if (request.request_type !== 'rectification') return
+    const year = rectificationBirthYear.trim() ? Number(rectificationBirthYear) : null
+    if (year !== null && (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear())) {
+      return window.alert('Inserisci un anno di nascita valido.')
+    }
+    if (!rectificationFirstName.trim() && !rectificationLastName.trim() && year === null) {
+      return window.alert('Inserisci almeno un dato da rettificare.')
+    }
+    if (!window.confirm('Applicare i dati indicati al profilo dell’utente e completare la richiesta?')) return
+    setCompletingPrivacyAction(true)
+    const result = await supabase.rpc('admin_complete_gdpr_request', {
+      target_request_id: request.id,
+      action_payload: {
+        first_name: rectificationFirstName.trim(),
+        last_name: rectificationLastName.trim(),
+        birth_year: year,
+      },
+    })
+    setCompletingPrivacyAction(false)
+    if (result.error) return window.alert(result.error.message)
+    await loadAdminData()
+    window.alert('Rettifica applicata e registrata correttamente.')
+  }
+
+  async function completeRestrictionRequest(request: PrivacyRequest) {
+    if (request.request_type !== 'restriction') return
+    if (!window.confirm('Limitare il trattamento opzionale dei dati per questo utente e completare la richiesta?')) return
+    setCompletingPrivacyAction(true)
+    const result = await supabase.rpc('admin_complete_gdpr_request', {
+      target_request_id: request.id,
+      action_payload: { reason: restrictionReason.trim() || null },
+    })
+    setCompletingPrivacyAction(false)
+    if (result.error) return window.alert(result.error.message)
+    await loadAdminData()
+    window.alert('Limitazione applicata e richiesta completata.')
   }
 
   async function completePortabilityRequest(request: PrivacyRequest) {
@@ -466,6 +566,9 @@ export function AdminPage({ user }: { user: User }) {
           <Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase text-slate-600"><tr><th className="px-4 py-3">Richiesta</th><th className="px-4 py-3">Utente</th><th className="px-4 py-3">Data</th><th className="px-4 py-3">Stato</th><th className="px-4 py-3">Aggiornata</th></tr></thead><tbody>{filteredPrivacy.map((request) => <tr key={request.id} onClick={() => setSelectedPrivacy(request)} className={`cursor-pointer border-b border-white/[0.04] hover:bg-white/[0.025] ${selectedPrivacy?.id === request.id ? 'bg-blue-400/[0.06]' : ''}`}><td className="px-4 py-4 font-medium">{privacyTypeLabels[request.request_type]}</td><td className="px-4 py-4"><div>{[request.first_name, request.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</div><div className="mt-1 text-xs text-slate-500">{request.user_email || request.user_id}</div></td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.created_at))}</td><td className="px-4 py-4 text-slate-400">{privacyStatusLabels[request.status]}</td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.updated_at))}</td></tr>)}</tbody></table>{!filteredPrivacy.length && <p className="p-8 text-center text-sm text-slate-500">Nessuna richiesta privacy corrispondente.</p>}</div></Card>
           <Card className="h-fit p-5">{selectedPrivacy ? <><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Richiesta GDPR</p><h3 className="mt-2 text-xl font-semibold">{privacyTypeLabels[selectedPrivacy.request_type]}</h3></div><FileCheck2 className="text-blue-300"/></div><div className="mt-5 space-y-3 text-sm"><p><span className="text-slate-600">Utente:</span> {[selectedPrivacy.first_name, selectedPrivacy.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</p><p><span className="text-slate-600">Email:</span> {selectedPrivacy.user_email || 'Non disponibile'}</p><p><span className="text-slate-600">Ricevuta:</span> {dateTime.format(new Date(selectedPrivacy.created_at))}</p><p><span className="text-slate-600">Stato:</span> {privacyStatusLabels[selectedPrivacy.status]}</p>{selectedPrivacy.completed_at && <p><span className="text-slate-600">Conclusa:</span> {dateTime.format(new Date(selectedPrivacy.completed_at))}</p>}</div>
             <div className="mt-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Workflow operativo</p><p className="mt-1 text-xs text-slate-500">Completa ogni passaggio prima di chiudere la richiesta.</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-xs text-blue-300">{privacyWorkflowSteps[selectedPrivacy.request_type].filter((step) => (selectedPrivacy.workflow_steps || {})[step.key]).length}/{privacyWorkflowSteps[selectedPrivacy.request_type].length}</span></div><div className="mt-4 space-y-2">{privacyWorkflowSteps[selectedPrivacy.request_type].map((step) => { const checked = Boolean((selectedPrivacy.workflow_steps || {})[step.key]); return <button key={step.key} disabled={savingPrivacy} onClick={() => void togglePrivacyWorkflowStep(selectedPrivacy, step.key)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm transition ${checked ? 'border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-200' : 'border-white/[0.06] bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-400/[0.04]'}`}><span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${checked ? 'border-emerald-400/30 bg-emerald-400/15' : 'border-white/15'}`}>{checked && <CheckCircle2 size={14}/>}</span>{step.label}</button>})}</div></div>
+            {selectedPrivacy.request_type === 'access' && <div className="mt-4 space-y-2 rounded-2xl border border-blue-400/15 bg-blue-400/[0.04] p-4"><p className="text-sm font-semibold text-blue-100">Completa accesso ai dati</p><p className="text-xs leading-5 text-slate-500">Genera uno ZIP leggibile con tutti i dati dell’utente, lo scarica sul tuo computer e chiude la pratica.</p><button disabled={savingPrivacy || completingPrivacyAction || selectedPrivacy.status === 'completed'} onClick={() => void completeAccessRequest(selectedPrivacy)} className="primary-button w-full justify-center"><FileCheck2 size={15}/>{completingPrivacyAction ? 'Generazione in corso…' : selectedPrivacy.status === 'completed' ? 'Richiesta completata' : 'Genera ZIP e completa'}</button></div>}
+            {selectedPrivacy.request_type === 'rectification' && <div className="mt-4 space-y-3 rounded-2xl border border-blue-400/15 bg-blue-400/[0.04] p-4"><div><p className="text-sm font-semibold text-blue-100">Applica rettifica</p><p className="mt-1 text-xs leading-5 text-slate-500">Controlla i valori richiesti, correggili se necessario e applicali al profilo.</p></div>{selectedPrivacy.request_details?.note && <p className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-xs leading-5 text-slate-400"><span className="font-semibold text-slate-300">Richiesta utente:</span> {String(selectedPrivacy.request_details.note)}</p>}<div className="grid gap-2 sm:grid-cols-2"><label className="text-xs text-slate-500">Nome<input className="field mt-1" value={rectificationFirstName} onChange={(event) => setRectificationFirstName(event.target.value)}/></label><label className="text-xs text-slate-500">Cognome<input className="field mt-1" value={rectificationLastName} onChange={(event) => setRectificationLastName(event.target.value)}/></label><label className="text-xs text-slate-500 sm:col-span-2">Anno di nascita<input className="field mt-1" type="number" min="1900" max={new Date().getFullYear()} value={rectificationBirthYear} onChange={(event) => setRectificationBirthYear(event.target.value)}/></label></div><button disabled={savingPrivacy || completingPrivacyAction || selectedPrivacy.status === 'completed'} onClick={() => void completeRectificationRequest(selectedPrivacy)} className="primary-button w-full justify-center"><CheckCircle2 size={15}/>{completingPrivacyAction ? 'Applicazione in corso…' : selectedPrivacy.status === 'completed' ? 'Rettifica completata' : 'Applica rettifica e completa'}</button></div>}
+            {selectedPrivacy.request_type === 'restriction' && <div className="mt-4 space-y-3 rounded-2xl border border-amber-400/15 bg-amber-400/[0.035] p-4"><div><p className="text-sm font-semibold text-amber-100">Limita il trattamento</p><p className="mt-1 text-xs leading-5 text-slate-500">Disattiva i trattamenti opzionali e registra il blocco sul profilo. Le funzioni necessarie al servizio restano disponibili.</p></div>{selectedPrivacy.request_details?.reason && <p className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-xs leading-5 text-slate-400"><span className="font-semibold text-slate-300">Motivo indicato:</span> {String(selectedPrivacy.request_details.reason)}</p>}<label className="block text-xs text-slate-500">Motivo o ambito confermato<textarea className="field mt-1 min-h-24 resize-y" value={restrictionReason} onChange={(event) => setRestrictionReason(event.target.value)} placeholder="Facoltativo: descrivi l’ambito della limitazione."/></label>{selectedPrivacy.processing_restricted && <p className="text-xs text-emerald-300">Limitazione attiva{selectedPrivacy.restriction_applied_at ? ` dal ${dateTime.format(new Date(selectedPrivacy.restriction_applied_at))}` : ''}.</p>}<button disabled={savingPrivacy || completingPrivacyAction || selectedPrivacy.status === 'completed'} onClick={() => void completeRestrictionRequest(selectedPrivacy)} className="primary-button w-full justify-center"><ShieldCheck size={15}/>{completingPrivacyAction ? 'Applicazione in corso…' : selectedPrivacy.status === 'completed' ? 'Limitazione completata' : 'Applica limitazione e completa'}</button></div>}
             {selectedPrivacy.request_type === 'portability' && <div className="mt-4 space-y-2"><button disabled={savingPrivacy || completingPortability || selectedPrivacy.status === 'completed'} onClick={() => void completePortabilityRequest(selectedPrivacy)} className="primary-button w-full justify-center"><MailCheck size={15}/>{completingPortability ? 'Generazione e invio in corso…' : selectedPrivacy.status === 'completed' ? 'Richiesta completata' : 'Genera ZIP, invia e completa'}</button><p className="text-xs leading-5 text-slate-500">Lo ZIP viene creato sul server, allegato all’email dell’utente e la pratica viene chiusa automaticamente.</p>{selectedPrivacy.archive_generated_at && <p className="text-xs text-slate-500">Archivio: {dateTime.format(new Date(selectedPrivacy.archive_generated_at))}</p>}{selectedPrivacy.delivery_sent_at && <p className="text-xs text-slate-500">Invio: {dateTime.format(new Date(selectedPrivacy.delivery_sent_at))}</p>}</div>}
             <div className="mt-5 space-y-3"><label className="block"><span className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Nota amministratore</span><textarea className="field min-h-32 resize-y" value={privacyNote} onChange={(event) => setPrivacyNote(event.target.value)} placeholder="Annota verifiche, azioni eseguite o motivo del rifiuto."/></label><button disabled={savingPrivacy} onClick={() => void savePrivacyNote(selectedPrivacy)} className="secondary-button w-full justify-center">Salva nota</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'processing')} className="secondary-button justify-center"><Clock3 size={15}/>Prendi in carico</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'completed')} className="primary-button justify-center"><CheckCircle2 size={15}/>Completata</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'submitted')} className="secondary-button justify-center">Riapri</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'rejected')} className="secondary-button justify-center"><XCircle size={15}/>Rifiuta</button></div></> : <div className="py-12 text-center text-sm text-slate-500">Seleziona una richiesta per gestirla.</div>}</Card>
         </div>
