@@ -1,0 +1,8 @@
+VELIOR v2.14.1 — RICHIESTE PRIVACY IN AMMINISTRAZIONE
+
+1. Carica il progetto su GitHub/Vercel.
+2. In Supabase > SQL Editor esegui, dopo gli script precedenti:
+   supabase/privacy_admin_dashboard_v2_14_1.sql
+3. Accedi con l’account amministratore e apri Amministrazione > Privacy.
+
+La nuova area permette di cercare e filtrare le richieste GDPR, aggiungere note e modificarne lo stato in Inviata, In lavorazione, Completata o Rifiutata. Gli utenti continuano a vedere lo stato aggiornato nel proprio Centro Privacy.
