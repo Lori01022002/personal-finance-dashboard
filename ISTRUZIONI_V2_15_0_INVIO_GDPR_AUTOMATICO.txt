@@ -1,0 +1,37 @@
+VELIOR v2.15.0 — INVIO AUTOMATICO ZIP GDPR
+
+Questa versione aggiunge il pulsante “Genera ZIP, invia e completa”.
+Lo ZIP viene creato in una Supabase Edge Function, inviato all’email dell’utente tramite Resend e la richiesta viene segnata come completata.
+
+1) CARICA IL PROGETTO SU GITHUB
+Carica tutti i file della cartella, sostituendo quelli precedenti. Vercel aggiornerà il sito.
+
+2) CREA UN ACCOUNT RESEND
+- Crea una API key.
+- Per inviare a utenti reali devi verificare un dominio mittente in Resend.
+- Il valore GDPR_FROM_EMAIL deve essere un mittente verificato, ad esempio: Velior <privacy@tuodominio.it>
+
+3) PUBBLICA LA EDGE FUNCTION SU SUPABASE
+Metodo consigliato tramite Supabase CLI, dalla cartella del progetto:
+
+supabase login
+supabase link --project-ref IL_TUO_PROJECT_REF
+supabase functions deploy complete-gdpr-portability
+
+4) INSERISCI I SECRETS
+Nel pannello Supabase vai su Edge Functions > Secrets e aggiungi:
+
+RESEND_API_KEY=re_xxxxxxxxx
+GDPR_FROM_EMAIL=Velior <privacy@tuodominio.it>
+
+Non inserire mai la chiave Resend nei file .env del frontend o su GitHub.
+
+5) CONTROLLO SQL
+Deve essere già stato eseguito privacy_export_v2_14_3.sql. Se non lo hai fatto, eseguilo nel SQL Editor.
+
+6) UTILIZZO
+Dashboard amministratore > Privacy > richiesta Portabilità > “Genera ZIP, invia e completa”.
+Conferma l’operazione. Se l’invio riesce, archivio, invio e completamento vengono registrati automaticamente.
+
+NOTA IMPORTANTE
+Con il dominio di prova di Resend puoi generalmente fare test limitati. Per inviare liberamente agli indirizzi degli utenti serve un dominio verificato.
