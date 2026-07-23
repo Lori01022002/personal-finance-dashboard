@@ -142,6 +142,78 @@ const privacyWorkflowSteps: Record<PrivacyRequest['request_type'], Array<{ key: 
   ],
 }
 
+type GdprExportPayload = {
+  generated_at: string
+  request_id: string
+  user: Record<string, unknown>
+  profile: Record<string, unknown> | null
+  accounts: Array<Record<string, unknown>>
+  categories: Array<Record<string, unknown>>
+  transactions: Array<Record<string, unknown>>
+  recurring_transactions: Array<Record<string, unknown>>
+  categorization_rules: Array<Record<string, unknown>>
+  privacy_consents: Array<Record<string, unknown>>
+  privacy_requests: Array<Record<string, unknown>>
+}
+
+function crc32(bytes: Uint8Array) {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function createStoredZip(files: Array<{ name: string; content: string }>) {
+  const encoder = new TextEncoder()
+  const localParts: Uint8Array[] = []
+  const centralParts: Uint8Array[] = []
+  let offset = 0
+  const write16 = (view: DataView, at: number, value: number) => view.setUint16(at, value, true)
+  const write32 = (view: DataView, at: number, value: number) => view.setUint32(at, value, true)
+
+  for (const file of files) {
+    const name = encoder.encode(file.name)
+    const data = encoder.encode(file.content)
+    const checksum = crc32(data)
+    const local = new Uint8Array(30 + name.length + data.length)
+    const lv = new DataView(local.buffer)
+    write32(lv, 0, 0x04034b50); write16(lv, 4, 20); write16(lv, 6, 0x0800); write16(lv, 8, 0)
+    write16(lv, 10, 0); write16(lv, 12, 0); write32(lv, 14, checksum); write32(lv, 18, data.length); write32(lv, 22, data.length)
+    write16(lv, 26, name.length); write16(lv, 28, 0); local.set(name, 30); local.set(data, 30 + name.length)
+    localParts.push(local)
+
+    const central = new Uint8Array(46 + name.length)
+    const cv = new DataView(central.buffer)
+    write32(cv, 0, 0x02014b50); write16(cv, 4, 20); write16(cv, 6, 20); write16(cv, 8, 0x0800); write16(cv, 10, 0)
+    write16(cv, 12, 0); write16(cv, 14, 0); write32(cv, 16, checksum); write32(cv, 20, data.length); write32(cv, 24, data.length)
+    write16(cv, 28, name.length); write16(cv, 30, 0); write16(cv, 32, 0); write16(cv, 34, 0); write16(cv, 36, 0)
+    write32(cv, 38, 0); write32(cv, 42, offset); central.set(name, 46)
+    centralParts.push(central)
+    offset += local.length
+  }
+
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0)
+  const end = new Uint8Array(22)
+  const ev = new DataView(end.buffer)
+  write32(ev, 0, 0x06054b50); write16(ev, 4, 0); write16(ev, 6, 0); write16(ev, 8, files.length); write16(ev, 10, files.length)
+  write32(ev, 12, centralSize); write32(ev, 16, offset); write16(ev, 20, 0)
+  const parts = [...localParts, ...centralParts, end]
+  const totalSize = parts.reduce((sum, part) => sum + part.length, 0)
+  const output = new Uint8Array(totalSize)
+  let cursor = 0
+  for (const part of parts) { output.set(part, cursor); cursor += part.length }
+  return new Blob([output.buffer], { type: 'application/zip' })
+}
+
+function csvFromRows(rows: Array<Record<string, unknown>>) {
+  if (!rows.length) return ''
+  const headers = Array.from(new Set(rows.flatMap((row) => Object.keys(row))))
+  const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`
+  return [headers.map(escape).join(';'), ...rows.map((row) => headers.map((key) => escape(row[key])).join(';'))].join('\n')
+}
+
 export function AdminPage({ user }: { user: User }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null)
   const [overview, setOverview] = useState<AdminOverview>(emptyOverview)
@@ -150,6 +222,7 @@ export function AdminPage({ user }: { user: User }) {
   const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [savingPrivacy, setSavingPrivacy] = useState(false)
+  const [generatingArchive, setGeneratingArchive] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<AdminTab>('overview')
   const [query, setQuery] = useState('')
@@ -304,6 +377,57 @@ export function AdminPage({ user }: { user: User }) {
     setSelectedPrivacy(next)
   }
 
+  async function generateGdprArchive(request: PrivacyRequest) {
+    if (request.request_type !== 'portability') return
+    setGeneratingArchive(true)
+    setError('')
+    const result = await supabase.rpc('admin_generate_gdpr_export', { target_request_id: request.id })
+    if (result.error) {
+      setGeneratingArchive(false)
+      window.alert(result.error.message.includes('admin_generate_gdpr_export')
+        ? 'Esegui prima lo script SQL privacy_export_v2_14_3.sql incluso nello ZIP.'
+        : result.error.message)
+      return
+    }
+
+    const payload = result.data as GdprExportPayload
+    const safeEmail = (request.user_email || request.user_id).replace(/[^a-z0-9._-]+/gi, '_')
+    const date = new Date().toISOString().slice(0, 10)
+    const files = [
+      { name: 'LEGGIMI.txt', content: `Esportazione dati Velior ai sensi del GDPR\nGenerata: ${payload.generated_at}\nRichiesta: ${payload.request_id}\nUtente: ${request.user_email || request.user_id}\n\nL'archivio contiene i dati forniti dall'utente e quelli generati durante l'utilizzo del servizio.\n` },
+      { name: 'dati-completi.json', content: JSON.stringify(payload, null, 2) },
+      { name: 'profilo.json', content: JSON.stringify({ user: payload.user, profile: payload.profile }, null, 2) },
+      { name: 'conti.csv', content: csvFromRows(payload.accounts) },
+      { name: 'categorie.csv', content: csvFromRows(payload.categories) },
+      { name: 'movimenti.csv', content: csvFromRows(payload.transactions) },
+      { name: 'movimenti-ricorrenti.csv', content: csvFromRows(payload.recurring_transactions) },
+      { name: 'regole-categorizzazione.csv', content: csvFromRows(payload.categorization_rules) },
+      { name: 'consensi-privacy.csv', content: csvFromRows(payload.privacy_consents) },
+      { name: 'richieste-privacy.csv', content: csvFromRows(payload.privacy_requests) },
+    ]
+    const blob = createStoredZip(files)
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `velior-gdpr-${safeEmail}-${date}.zip`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+
+    const now = new Date().toISOString()
+    const nextSteps = { ...(request.workflow_steps || {}), archive_generated: true }
+    const update = await supabase.from('privacy_requests').update({ archive_generated_at: now, workflow_steps: nextSteps }).eq('id', request.id)
+    setGeneratingArchive(false)
+    if (update.error) {
+      window.alert(`ZIP creato, ma non è stato possibile aggiornare la pratica: ${update.error.message}`)
+      return
+    }
+    const next = { ...request, archive_generated_at: now, workflow_steps: nextSteps }
+    setPrivacyRequests((items) => items.map((item) => item.id === next.id ? next : item))
+    setSelectedPrivacy(next)
+  }
+
   async function markPrivacyMilestone(request: PrivacyRequest, field: 'archive_generated_at' | 'delivery_sent_at') {
     const now = new Date().toISOString()
     const stepKey = field === 'archive_generated_at' ? 'archive_generated' : 'delivery_sent'
@@ -382,7 +506,7 @@ export function AdminPage({ user }: { user: User }) {
           <Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-white/[0.06] text-xs uppercase text-slate-600"><tr><th className="px-4 py-3">Richiesta</th><th className="px-4 py-3">Utente</th><th className="px-4 py-3">Data</th><th className="px-4 py-3">Stato</th><th className="px-4 py-3">Aggiornata</th></tr></thead><tbody>{filteredPrivacy.map((request) => <tr key={request.id} onClick={() => setSelectedPrivacy(request)} className={`cursor-pointer border-b border-white/[0.04] hover:bg-white/[0.025] ${selectedPrivacy?.id === request.id ? 'bg-blue-400/[0.06]' : ''}`}><td className="px-4 py-4 font-medium">{privacyTypeLabels[request.request_type]}</td><td className="px-4 py-4"><div>{[request.first_name, request.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</div><div className="mt-1 text-xs text-slate-500">{request.user_email || request.user_id}</div></td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.created_at))}</td><td className="px-4 py-4 text-slate-400">{privacyStatusLabels[request.status]}</td><td className="px-4 py-4 text-slate-500">{dateTime.format(new Date(request.updated_at))}</td></tr>)}</tbody></table>{!filteredPrivacy.length && <p className="p-8 text-center text-sm text-slate-500">Nessuna richiesta privacy corrispondente.</p>}</div></Card>
           <Card className="h-fit p-5">{selectedPrivacy ? <><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Richiesta GDPR</p><h3 className="mt-2 text-xl font-semibold">{privacyTypeLabels[selectedPrivacy.request_type]}</h3></div><FileCheck2 className="text-blue-300"/></div><div className="mt-5 space-y-3 text-sm"><p><span className="text-slate-600">Utente:</span> {[selectedPrivacy.first_name, selectedPrivacy.last_name].filter(Boolean).join(' ') || 'Nome non indicato'}</p><p><span className="text-slate-600">Email:</span> {selectedPrivacy.user_email || 'Non disponibile'}</p><p><span className="text-slate-600">Ricevuta:</span> {dateTime.format(new Date(selectedPrivacy.created_at))}</p><p><span className="text-slate-600">Stato:</span> {privacyStatusLabels[selectedPrivacy.status]}</p>{selectedPrivacy.completed_at && <p><span className="text-slate-600">Conclusa:</span> {dateTime.format(new Date(selectedPrivacy.completed_at))}</p>}</div>
             <div className="mt-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Workflow operativo</p><p className="mt-1 text-xs text-slate-500">Completa ogni passaggio prima di chiudere la richiesta.</p></div><span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-xs text-blue-300">{privacyWorkflowSteps[selectedPrivacy.request_type].filter((step) => (selectedPrivacy.workflow_steps || {})[step.key]).length}/{privacyWorkflowSteps[selectedPrivacy.request_type].length}</span></div><div className="mt-4 space-y-2">{privacyWorkflowSteps[selectedPrivacy.request_type].map((step) => { const checked = Boolean((selectedPrivacy.workflow_steps || {})[step.key]); return <button key={step.key} disabled={savingPrivacy} onClick={() => void togglePrivacyWorkflowStep(selectedPrivacy, step.key)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm transition ${checked ? 'border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-200' : 'border-white/[0.06] bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-400/[0.04]'}`}><span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${checked ? 'border-emerald-400/30 bg-emerald-400/15' : 'border-white/15'}`}>{checked && <CheckCircle2 size={14}/>}</span>{step.label}</button>})}</div></div>
-            {selectedPrivacy.request_type === 'portability' && <div className="mt-4 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void markPrivacyMilestone(selectedPrivacy, 'archive_generated_at')} className="secondary-button justify-center"><Archive size={15}/>Segna archivio generato</button><button disabled={savingPrivacy} onClick={() => void markPrivacyMilestone(selectedPrivacy, 'delivery_sent_at')} className="secondary-button justify-center"><MailCheck size={15}/>Segna invio effettuato</button>{selectedPrivacy.archive_generated_at && <p className="text-xs text-slate-500">Archivio: {dateTime.format(new Date(selectedPrivacy.archive_generated_at))}</p>}{selectedPrivacy.delivery_sent_at && <p className="text-xs text-slate-500">Invio: {dateTime.format(new Date(selectedPrivacy.delivery_sent_at))}</p>}</div>}
+            {selectedPrivacy.request_type === 'portability' && <div className="mt-4 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy || generatingArchive} onClick={() => void generateGdprArchive(selectedPrivacy)} className="primary-button justify-center"><Archive size={15}/>{generatingArchive ? 'Generazione ZIP…' : 'Genera e scarica ZIP'}</button><button disabled={savingPrivacy} onClick={() => void markPrivacyMilestone(selectedPrivacy, 'delivery_sent_at')} className="secondary-button justify-center"><MailCheck size={15}/>Segna invio effettuato</button>{selectedPrivacy.archive_generated_at && <p className="text-xs text-slate-500">Archivio: {dateTime.format(new Date(selectedPrivacy.archive_generated_at))}</p>}{selectedPrivacy.delivery_sent_at && <p className="text-xs text-slate-500">Invio: {dateTime.format(new Date(selectedPrivacy.delivery_sent_at))}</p>}</div>}
             <div className="mt-5 space-y-3"><label className="block"><span className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Nota amministratore</span><textarea className="field min-h-32 resize-y" value={privacyNote} onChange={(event) => setPrivacyNote(event.target.value)} placeholder="Annota verifiche, azioni eseguite o motivo del rifiuto."/></label><button disabled={savingPrivacy} onClick={() => void savePrivacyNote(selectedPrivacy)} className="secondary-button w-full justify-center">Salva nota</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2"><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'processing')} className="secondary-button justify-center"><Clock3 size={15}/>Prendi in carico</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'completed')} className="primary-button justify-center"><CheckCircle2 size={15}/>Completata</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'submitted')} className="secondary-button justify-center">Riapri</button><button disabled={savingPrivacy} onClick={() => void updatePrivacyRequest(selectedPrivacy, 'rejected')} className="secondary-button justify-center"><XCircle size={15}/>Rifiuta</button></div></> : <div className="py-12 text-center text-sm text-slate-500">Seleziona una richiesta per gestirla.</div>}</Card>
         </div>
       </>}

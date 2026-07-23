@@ -1,0 +1,10 @@
+VELIOR v2.14.3 — GENERAZIONE ZIP GDPR
+
+1. Carica questa versione su GitHub/Vercel.
+2. In Supabase > SQL Editor esegui: supabase/privacy_export_v2_14_3.sql
+3. Apri Amministrazione > Privacy e seleziona una richiesta di Portabilità.
+4. Premi “Genera e scarica ZIP”.
+
+Lo ZIP viene creato direttamente nel browser dell’amministratore e contiene JSON e CSV con profilo, conti, categorie, movimenti, ricorrenze, regole, consensi e storico richieste privacy.
+La generazione aggiorna automaticamente la checklist e la data “Archivio generato”.
+Il pulsante “Segna invio effettuato” resta manuale: usalo dopo aver realmente inviato il file all’utente.
