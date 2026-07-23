@@ -1,0 +1,12 @@
+VELIOR v2.14.0 — CENTRO PRIVACY E GDPR
+
+1. Carica il progetto su GitHub/Vercel come di consueto.
+2. Apri Supabase > SQL Editor.
+3. Esegui il file: supabase/privacy_center_v2_14_0.sql
+4. Verifica da Profilo > Privacy e dati:
+   - modifica consenso marketing;
+   - cronologia consensi;
+   - richiesta accesso/portabilità/rettifica/limitazione/cancellazione;
+   - cronologia e stato richieste.
+
+Questa versione non cancella automaticamente i dati quando viene inviata una richiesta GDPR: registra la richiesta affinché venga verificata e gestita dall'amministratore. La cancellazione immediata dell'account resta disponibile nella pagina Profilo.

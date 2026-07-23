@@ -1331,7 +1331,7 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
           <a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini <ExternalLink size={14} /></a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie <ExternalLink size={14} /></a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze <ExternalLink size={14} /></a>
           <a href="/support" target="_blank" rel="noreferrer" className="secondary-button justify-center">Supporto <ExternalLink size={14} /></a>
         </div>
-        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.12.1 · regole nei movimenti</p>
+        <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-600">Versione 2.14.0 · centro privacy e GDPR</p>
       </Card>
     </div>
   </section>
@@ -1339,23 +1339,88 @@ function SettingsView({ preferences, setPreferences, onOpenProfile, exchangeRate
 
 
 function PrivacyDataView({ user, onOpenExport }: { user: User; onOpenExport: () => void }) {
+  type ConsentRecord = { id: string; consent_type: string; granted: boolean; policy_version: string; created_at: string }
+  type PrivacyRequest = { id: string; request_type: string; status: string; created_at: string }
   const consentKey = `velior-marketing-consent-${user.id}`
   const [marketingConsent, setMarketingConsent] = useState(() => localStorage.getItem(consentKey) === 'true' || user.user_metadata?.marketing_consent === true)
+  const [consents, setConsents] = useState<ConsentRecord[]>([])
+  const [requests, setRequests] = useState<PrivacyRequest[]>([])
   const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [requesting, setRequesting] = useState<string | null>(null)
+  const policyVersion = '2026-07-22'
+
+  useEffect(() => { void loadPrivacyData() }, [])
+
+  async function loadPrivacyData() {
+    setLoading(true)
+    const [consentResult, requestResult] = await Promise.all([
+      supabase.from('privacy_consents').select('id,consent_type,granted,policy_version,created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+      supabase.from('privacy_requests').select('id,request_type,status,created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
+    ])
+    if (!consentResult.error) setConsents(consentResult.data || [])
+    if (!requestResult.error) setRequests(requestResult.data || [])
+    setLoading(false)
+  }
+
+  async function recordConsent(consentType: string, granted: boolean) {
+    await supabase.from('privacy_consents').insert({
+      user_id: user.id,
+      consent_type: consentType,
+      granted,
+      policy_version: policyVersion,
+      source: 'privacy_center',
+    })
+  }
+
   async function updateConsent(value: boolean) {
     setMarketingConsent(value)
     localStorage.setItem(consentKey, String(value))
     setSaving(true)
-    await supabase.auth.updateUser({ data: { marketing_consent: value, marketing_consent_updated_at: new Date().toISOString() } })
+    const updatedAt = new Date().toISOString()
+    const result = await supabase.auth.updateUser({ data: { marketing_consent: value, marketing_consent_updated_at: updatedAt } })
+    if (result.error) {
+      setMarketingConsent(!value)
+      localStorage.setItem(consentKey, String(!value))
+      window.alert('Non è stato possibile aggiornare il consenso. Riprova.')
+    } else {
+      await recordConsent('marketing', value)
+      await loadPrivacyData()
+    }
     setSaving(false)
   }
 
-  return <section className="mx-auto w-full max-w-4xl px-3 sm:px-6">
-    <div className="mb-7"><p className="section-kicker">Controllo dei dati</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Privacy e dati</h1><p className="mt-2 text-sm text-slate-500">Consulta le informative e gestisci le preferenze relative ai tuoi dati personali.</p></div>
+  async function createPrivacyRequest(requestType: 'access' | 'portability' | 'rectification' | 'restriction' | 'deletion') {
+    const labels: Record<string, string> = { access: 'accesso ai dati', portability: 'portabilità dei dati', rectification: 'rettifica dei dati', restriction: 'limitazione del trattamento', deletion: 'cancellazione dei dati' }
+    if (!window.confirm(`Inviare una richiesta di ${labels[requestType]}?`)) return
+    setRequesting(requestType)
+    const result = await supabase.from('privacy_requests').insert({ user_id: user.id, request_type: requestType, status: 'submitted' })
+    if (result.error) window.alert('Impossibile registrare la richiesta. Verifica di aver eseguito lo script SQL della v2.14.0.')
+    else { window.alert('Richiesta registrata. La troverai nella cronologia qui sotto.'); await loadPrivacyData() }
+    setRequesting(null)
+  }
+
+  const consentLabels: Record<string, string> = { terms: 'Termini di servizio', privacy: 'Informativa privacy', marketing: 'Comunicazioni marketing', cookies: 'Preferenze cookie' }
+  const requestLabels: Record<string, string> = { access: 'Accesso ai dati', portability: 'Portabilità', rectification: 'Rettifica', restriction: 'Limitazione', deletion: 'Cancellazione' }
+  const statusLabels: Record<string, string> = { submitted: 'Inviata', processing: 'In lavorazione', completed: 'Completata', rejected: 'Respinta' }
+
+  return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6">
+    <div className="mb-7"><p className="section-kicker">Centro privacy</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Privacy e dati</h1><p className="mt-2 text-sm text-slate-500">Gestisci consensi, portabilità e richieste relative ai tuoi dati personali.</p></div>
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="p-6 lg:col-span-2"><div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Shield size={20}/></div><div><h2 className="text-lg font-semibold text-white">Documenti e movimenti finanziari</h2><p className="mt-2 text-sm leading-6 text-slate-500">Gli estratti conto vengono elaborati sul dispositivo. Il file originale non viene conservato; vengono salvati solo i movimenti che scegli di importare.</p></div></div></Card>
-      <Card className="p-6"><p className="section-kicker">Comunicazioni</p><div className="mt-3 flex items-start justify-between gap-5"><div><h2 className="text-lg font-semibold text-white">Aggiornamenti Velior</h2><p className="mt-1 text-xs leading-5 text-slate-500">Consenti comunicazioni su novità, aggiornamenti e funzionalità. Puoi cambiare scelta in qualsiasi momento.</p></div><button type="button" role="switch" aria-checked={marketingConsent} disabled={saving} onClick={() => void updateConsent(!marketingConsent)} className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border transition ${marketingConsent ? 'border-blue-300/40 bg-blue-400/30' : 'border-white/10 bg-white/[0.04]'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${marketingConsent ? 'left-6' : 'left-1'}`}/></button></div></Card>
-      <Card className="p-6"><p className="section-kicker">Portabilità</p><h2 className="mt-2 text-lg font-semibold text-white">Esporta i tuoi dati</h2><p className="mt-1 text-xs leading-5 text-slate-500">Scarica conti, categorie e movimenti già presenti in Velior attraverso la funzione di esportazione.</p><button type="button" onClick={onOpenExport} className="secondary-button mt-5 w-full justify-center"><Download size={15}/>Apri esportazione</button></Card>
+      <Card className="p-6 lg:col-span-2"><div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-400/10 text-blue-300"><Shield size={20}/></div><div><h2 className="text-lg font-semibold text-white">Come Velior tratta i documenti</h2><p className="mt-2 text-sm leading-6 text-slate-500">Gli estratti conto vengono elaborati sul dispositivo. Il file originale non viene conservato; vengono salvati solo i movimenti che scegli di importare. I dati finanziari restano associati al tuo account e protetti dalle regole di accesso di Supabase.</p></div></div></Card>
+
+      <Card className="p-6"><p className="section-kicker">Consensi</p><div className="mt-3 flex items-start justify-between gap-5"><div><h2 className="text-lg font-semibold text-white">Aggiornamenti Velior</h2><p className="mt-1 text-xs leading-5 text-slate-500">Comunicazioni facoltative su novità e funzionalità. La scelta non condiziona l’uso dell’app.</p></div><button type="button" role="switch" aria-checked={marketingConsent} disabled={saving} onClick={() => void updateConsent(!marketingConsent)} className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border transition ${marketingConsent ? 'border-blue-300/40 bg-blue-400/30' : 'border-white/10 bg-white/[0.04]'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${marketingConsent ? 'left-6' : 'left-1'}`}/></button></div><p className="mt-5 border-t border-white/[0.06] pt-4 text-[11px] text-slate-600">Versione informative: {policyVersion}</p></Card>
+
+      <Card className="p-6"><p className="section-kicker">Portabilità</p><h2 className="mt-2 text-lg font-semibold text-white">Esporta i tuoi dati</h2><p className="mt-1 text-xs leading-5 text-slate-500">Scarica conti, categorie e movimenti. Per una richiesta formale GDPR puoi usare il pulsante dedicato.</p><div className="mt-5 grid gap-2"><button type="button" onClick={onOpenExport} className="secondary-button w-full justify-center"><Download size={15}/>Apri esportazione</button><button type="button" disabled={requesting === 'portability'} onClick={() => void createPrivacyRequest('portability')} className="secondary-button w-full justify-center"><FileText size={15}/>{requesting === 'portability' ? 'Invio…' : 'Richiedi esportazione GDPR'}</button></div></Card>
+
+      <Card className="p-6 lg:col-span-2"><p className="section-kicker">I tuoi diritti</p><h2 className="mt-2 text-lg font-semibold text-white">Richieste privacy</h2><p className="mt-1 text-xs leading-5 text-slate-500">Puoi esercitare i diritti di accesso, rettifica, limitazione e cancellazione. La cancellazione dell’account resta disponibile anche nella pagina Profilo.</p><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><button disabled={!!requesting} onClick={() => void createPrivacyRequest('access')} className="secondary-button justify-center">Accesso ai dati</button><button disabled={!!requesting} onClick={() => void createPrivacyRequest('rectification')} className="secondary-button justify-center">Rettifica</button><button disabled={!!requesting} onClick={() => void createPrivacyRequest('restriction')} className="secondary-button justify-center">Limitazione</button><button disabled={!!requesting} onClick={() => void createPrivacyRequest('deletion')} className="secondary-button justify-center border-rose-400/20 text-rose-200">Cancellazione</button></div></Card>
+
+      <Card className="p-6"><p className="section-kicker">Cronologia consensi</p><h2 className="mt-2 text-lg font-semibold text-white">Scelte registrate</h2><div className="mt-4 space-y-3">{loading ? <p className="text-xs text-slate-500">Caricamento…</p> : consents.length ? consents.map(item => <div key={item.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3"><div><p className="text-sm text-slate-200">{consentLabels[item.consent_type] || item.consent_type}</p><p className="mt-1 text-[11px] text-slate-600">{new Date(item.created_at).toLocaleString('it-IT')} · v. {item.policy_version}</p></div><span className={item.granted ? 'text-xs text-emerald-300' : 'text-xs text-slate-500'}>{item.granted ? 'Accettato' : 'Revocato'}</span></div>) : <p className="text-xs leading-5 text-slate-500">Le nuove modifiche ai consensi compariranno qui.</p>}</div></Card>
+
+      <Card className="p-6"><p className="section-kicker">Cronologia richieste</p><h2 className="mt-2 text-lg font-semibold text-white">Stato delle richieste</h2><div className="mt-4 space-y-3">{loading ? <p className="text-xs text-slate-500">Caricamento…</p> : requests.length ? requests.map(item => <div key={item.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3"><div><p className="text-sm text-slate-200">{requestLabels[item.request_type] || item.request_type}</p><p className="mt-1 text-[11px] text-slate-600">{new Date(item.created_at).toLocaleString('it-IT')}</p></div><span className="text-xs text-blue-300">{statusLabels[item.status] || item.status}</span></div>) : <p className="text-xs leading-5 text-slate-500">Non hai ancora inviato richieste privacy.</p>}</div></Card>
+
+      <Card className="p-6 lg:col-span-2"><p className="section-kicker">Conservazione</p><h2 className="mt-2 text-lg font-semibold text-white">Tempi di conservazione</h2><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white/[0.025] p-4"><p className="text-sm font-medium text-slate-200">Account e dati finanziari</p><p className="mt-2 text-xs leading-5 text-slate-500">Conservati finché l’account resta attivo o fino alla richiesta di cancellazione.</p></div><div className="rounded-2xl bg-white/[0.025] p-4"><p className="text-sm font-medium text-slate-200">Ticket di assistenza</p><p className="mt-2 text-xs leading-5 text-slate-500">Conservati per il tempo necessario alla gestione e alla tutela del servizio.</p></div><div className="rounded-2xl bg-white/[0.025] p-4"><p className="text-sm font-medium text-slate-200">Consensi e richieste</p><p className="mt-2 text-xs leading-5 text-slate-500">Conservati come prova delle scelte e dell’adempimento degli obblighi.</p></div></div></Card>
+
       <Card className="p-6 lg:col-span-2"><p className="section-kicker">Documentazione</p><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy<ExternalLink size={14}/></a><a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini<ExternalLink size={14}/></a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie<ExternalLink size={14}/></a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze<ExternalLink size={14}/></a></div></Card>
     </div>
   </section>
@@ -1398,7 +1463,7 @@ function SupportView({ userEmail }: { userEmail: string }) {
         attachmentUrl = path
       }
       const technical = {
-        app_version: '2.11.1',
+        app_version: '2.14.0',
         user_agent: navigator.userAgent,
         platform: navigator.platform || 'Non disponibile',
         screen: `${window.screen.width}x${window.screen.height}`,
@@ -1432,7 +1497,7 @@ function SupportView({ userEmail }: { userEmail: string }) {
   return <section className="mx-auto w-full max-w-5xl px-3 sm:px-6"><div className="mb-7"><p className="section-kicker">Siamo qui per aiutarti</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-white">Supporto</h1><p className="mt-2 text-sm text-slate-500">Trova una risposta oppure apri una richiesta tracciabile.</p></div><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><button onClick={()=>setSection('faq')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><HelpCircle className="text-blue-300"/><h2 className="mt-5 text-lg font-semibold text-white">FAQ</h2><p className="mt-2 text-sm leading-6 text-slate-500">Risposte rapide alle domande frequenti.</p></Card></button><button onClick={()=>setSection('contact')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Mail className="text-cyan-300"/><h2 className="mt-5 text-lg font-semibold text-white">Supporto</h2><p className="mt-2 text-sm leading-6 text-slate-500">Apri un ticket di assistenza.</p></Card></button><button onClick={()=>setSection('bug')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Bug className="text-rose-300"/><h2 className="mt-5 text-lg font-semibold text-white">Segnala bug</h2><p className="mt-2 text-sm leading-6 text-slate-500">Invia dettagli e screenshot facoltativo.</p></Card></button><button onClick={()=>setSection('feedback')} className="text-left"><Card className="h-full p-6 transition hover:border-blue-300/25"><Lightbulb className="text-amber-300"/><h2 className="mt-5 text-lg font-semibold text-white">Suggerimento</h2><p className="mt-2 text-sm leading-6 text-slate-500">Proponi una funzione o un miglioramento.</p></Card></button></div><Card className="mt-5 p-5"><div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="text-slate-500">Versione applicazione</span><span className="font-medium text-slate-200">Velior 2.11.1 · sistema ticket</span></div></Card></section>
 }
 function AboutView() {
-  return <section className="mx-auto max-w-3xl"><Card className="overflow-hidden p-0"><div className="bg-gradient-to-br from-blue-400/15 to-cyan-300/5 px-6 py-10 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-blue-400 text-slate-950 shadow-xl shadow-blue-500/15"><Gauge size={31}/></div><h1 className="mt-5 text-3xl font-semibold text-white">Velior</h1><p className="mt-2 text-sm text-slate-500">Il tuo patrimonio personale, in un unico posto.</p></div><div className="space-y-4 p-6"><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Versione</span><span className="text-slate-200">2.11.1</span></div><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Build</span><span className="text-slate-200">Support Ticket System</span></div><div className="flex justify-between gap-4"><span className="text-slate-500">Origine</span><span className="text-slate-200">Creato in Italia</span></div><div className="grid gap-3 pt-3 sm:grid-cols-2"><a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini</a><a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy</a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie</a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze</a></div><p className="pt-3 text-center text-xs text-slate-600">© 2026 Velior. Tutti i diritti riservati.</p></div></Card></section>
+  return <section className="mx-auto max-w-3xl"><Card className="overflow-hidden p-0"><div className="bg-gradient-to-br from-blue-400/15 to-cyan-300/5 px-6 py-10 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-blue-400 text-slate-950 shadow-xl shadow-blue-500/15"><Gauge size={31}/></div><h1 className="mt-5 text-3xl font-semibold text-white">Velior</h1><p className="mt-2 text-sm text-slate-500">Il tuo patrimonio personale, in un unico posto.</p></div><div className="space-y-4 p-6"><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Versione</span><span className="text-slate-200">2.14.0</span></div><div className="flex justify-between gap-4 border-b border-white/[0.06] pb-4"><span className="text-slate-500">Build</span><span className="text-slate-200">Support Ticket System</span></div><div className="flex justify-between gap-4"><span className="text-slate-500">Origine</span><span className="text-slate-200">Creato in Italia</span></div><div className="grid gap-3 pt-3 sm:grid-cols-2"><a href="/terms" target="_blank" rel="noreferrer" className="secondary-button justify-center">Termini</a><a href="/privacy" target="_blank" rel="noreferrer" className="secondary-button justify-center">Privacy</a><a href="/cookies" target="_blank" rel="noreferrer" className="secondary-button justify-center">Cookie</a><a href="/licenses" target="_blank" rel="noreferrer" className="secondary-button justify-center">Licenze</a></div><p className="pt-3 text-center text-xs text-slate-600">© 2026 Velior. Tutti i diritti riservati.</p></div></Card></section>
 }
 
 function ProfileView({ userEmail, userId, createdAt, lastSignInAt, profile, setProfile, saving, onSave, onChangePassword, onDeleteAccount, avatarUrl, onAvatarChange }: { userEmail: string; userId: string; createdAt?: string; lastSignInAt?: string; profile: UserProfile; setProfile: (value: UserProfile) => void; saving: boolean; onSave: () => void; onChangePassword: (currentPassword: string, newPassword: string) => Promise<boolean>; onDeleteAccount: () => Promise<boolean>; avatarUrl: string; onAvatarChange: (value: string) => void }) {
