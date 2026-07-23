@@ -1,26 +1,16 @@
 VELIOR v2.15.1 — COMPLETAMENTO RICHIESTE GDPR
 
-Questa versione completa i flussi:
-- ACCESSO AI DATI: genera e scarica uno ZIP, registra l'operazione e chiude la pratica.
-- RETTIFICA: aggiorna realmente nome, cognome e anno di nascita nel profilo e nei metadati Auth.
-- LIMITAZIONE: imposta il profilo come trattamento limitato, revoca il consenso marketing e registra motivo/data.
-- LOG: ogni completamento viene registrato in privacy_request_events.
+1. Carica su GitHub tutti i file contenuti in questa cartella, sostituendo quelli precedenti.
+2. Attendi il deploy Ready su Vercel.
+3. In Supabase apri SQL Editor.
+4. Apri il file supabase/privacy_completion_v2_15_1.sql, copialo interamente e premi Run.
+5. Ricarica la dashboard amministratore.
 
-OPPOSIZIONE
-Non è stata aggiunta come tipologia separata, come richiesto.
+FUNZIONI:
+- Portabilità: Genera e scarica ZIP. Allegalo manualmente a una email all'utente; poi spunta "Link o file inviato" e completa.
+- Accesso ai dati: Genera e scarica ZIP. Allegalo manualmente a una email all'utente; poi spunta "Risposta inviata" e completa.
+- Rettifica: modifica realmente nome, cognome e anno di nascita nel profilo e nei metadati Auth.
+- Limitazione: registra la limitazione sul profilo e revoca il consenso marketing.
+- Ogni azione viene registrata nella tabella privacy_action_log.
 
-INSTALLAZIONE
-1. Carica tutti i file del progetto su GitHub sostituendo quelli precedenti.
-2. Attendi il deploy Vercel.
-3. Apri Supabase > SQL Editor.
-4. Apri il file supabase/privacy_completion_v2_15_1.sql.
-5. Copia tutto, incolla nel SQL Editor e premi Run.
-6. Non serve pubblicare nuove Edge Functions per accesso, rettifica e limitazione.
-
-USO
-- L'utente, dalla pagina Privacy e dati, può aggiungere dettagli alle richieste di rettifica e limitazione.
-- L'amministratore apre la richiesta nella Dashboard > Privacy e usa il pulsante operativo dedicato.
-- Finché non viene configurato un dominio email, il file di accesso viene scaricato sul computer e va inviato manualmente.
-
-NOTA
-La limitazione disattiva i trattamenti facoltativi registrati da Velior. I dati necessari a login, sicurezza, tenuta dell'account e risposta alla richiesta restano utilizzabili.
+Non è necessario configurare Resend o una Edge Function finché non viene acquistato un dominio.
