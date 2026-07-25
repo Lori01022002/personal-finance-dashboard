@@ -1,0 +1,19 @@
+VELIOR v2.16.0 — BASE PULITA PER LA PREPARAZIONE iOS
+
+Cosa cambia:
+- versione mostrata nell'app aggiornata a 2.16.0;
+- rimossi riferimenti tecnici obsoleti alla v2.14.0;
+- metadata web e impostazioni Apple/PWA uniformati;
+- manifest completato con icone 192, 512 e Apple Touch Icon;
+- eliminato il doppio theme-color;
+- aggiunti header di sicurezza di base su Vercel;
+- nessuna modifica al database e nessun nuovo script SQL richiesto;
+- nessuna modifica ai workflow GDPR già funzionanti.
+
+COME CARICARE:
+Sostituisci su GitHub i file del progetto con quelli contenuti in questa cartella.
+Vercel avvierà automaticamente il deploy.
+Non devi incollare nulla su Supabase SQL.
+
+NOTA:
+Le icone incluse sono pulite e funzionali per la fase di test. Il logo definitivo potrà essere sostituito prima della pubblicazione su App Store.

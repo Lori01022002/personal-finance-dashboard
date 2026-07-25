@@ -1,9 +1,19 @@
 {
-  "name": "Velior",
+  "name": "Velior — Finanze personali",
   "short_name": "Velior",
+  "description": "Conti, movimenti, budget, obiettivi e investimenti in un unico posto.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "background_color": "#020617",
   "theme_color": "#0f172a",
-  "icons": []
+  "lang": "it-IT",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
 }
