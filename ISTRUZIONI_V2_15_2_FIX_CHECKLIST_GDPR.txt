@@ -1,0 +1,15 @@
+VELIOR v2.15.2 — FIX CHECKLIST GDPR
+
+Correzione applicata:
+- eliminato l'errore "column privacy_requests.processing_restricted_at does not exist";
+- corretto il salvataggio delle checkbox del workflow GDPR;
+- corretti anche salvataggio note, cambio stato e aggiornamento dopo la generazione ZIP;
+- i dati della limitazione continuano a essere letti correttamente dal profilo utente tramite la funzione amministrativa Supabase.
+
+INSTALLAZIONE
+1. Carica su GitHub tutti i file di questa cartella sostituendo quelli esistenti.
+2. Esegui Commit e Push origin con GitHub Desktop.
+3. Attendi il deploy Vercel.
+4. Ricarica la dashboard con Cmd + Shift + R.
+
+Non è necessario eseguire nuovo codice SQL se privacy_completion_v2_15_1.sql è già stato eseguito correttamente.

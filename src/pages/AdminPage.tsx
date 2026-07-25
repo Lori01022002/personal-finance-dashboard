@@ -344,7 +344,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update(payload)
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,processing_restricted_at,restriction_reason')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -365,7 +365,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update({ admin_note: privacyNote.trim() || null })
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,processing_restricted_at,restriction_reason')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -381,7 +381,7 @@ export function AdminPage({ user }: { user: User }) {
       .from('privacy_requests')
       .update({ workflow_steps: nextSteps })
       .eq('id', request.id)
-      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,processing_restricted_at,restriction_reason')
+      .select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at')
       .single()
     setSavingPrivacy(false)
     if (result.error) return window.alert(result.error.message)
@@ -437,7 +437,7 @@ export function AdminPage({ user }: { user: User }) {
       workflow_steps: nextSteps,
       archive_generated_at: new Date().toISOString(),
       admin_note: privacyNote.trim() || request.admin_note,
-    }).eq('id', request.id).select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at,processing_restricted_at,restriction_reason').single()
+    }).eq('id', request.id).select('id,user_id,request_type,status,admin_note,created_at,updated_at,completed_at,workflow_steps,archive_generated_at,delivery_sent_at').single()
     setGeneratingExport(false)
     if (update.error) {
       window.alert(`ZIP scaricato, ma non è stato possibile aggiornare la pratica: ${update.error.message}`)
