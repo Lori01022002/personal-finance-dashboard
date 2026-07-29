@@ -1,0 +1,8 @@
+VELIOR v2.16.1 — CORREZIONE VERSIONE VISIBILE
+
+Correzioni:
+- versione nel riquadro in basso a sinistra aggiornata da 2.14.1 a 2.16.1;
+- versione nell’intestazione della panoramica aggiornata da 2.12.0 a 2.16.1;
+- riferimenti applicativi e package aggiornati a 2.16.1.
+
+Non sono richieste modifiche SQL o configurazioni Supabase.
