@@ -1,0 +1,26 @@
+VELIOR 2.19.0 — PACCHETTO LEGALE E CONTATTI
+
+Novità:
+- Privacy Policy completa
+- Termini e Condizioni
+- Cookie e tecnologie locali
+- Diritti GDPR
+- Sicurezza
+- Contatti
+- Chi siamo
+- Licenze Open Source
+- Cancellazione account
+- Configurazione centralizzata in src/config/appInfo.ts
+
+IMPORTANTE PRIMA DELLA PUBBLICAZIONE:
+Sostituire in src/config/appInfo.ts tutti i valori racchiusi tra parentesi quadre:
+- titolare / ragione sociale
+- indirizzo
+- codice fiscale / partita IVA
+- email supporto
+- email privacy
+- email sicurezza
+- dominio
+
+Non serve eseguire SQL.
+I testi costituiscono una base tecnica completa, ma prima della pubblicazione devono essere verificati da un professionista legale sulla base dell'assetto reale del servizio e dei contratti con i fornitori.

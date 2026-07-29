@@ -26,8 +26,9 @@ export default function App() {
   }, [])
 
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (path === '/privacy' || path === '/terms' || path === '/cookies' || path === '/licenses' || path === '/support' || path === '/account-delete') {
-    const legalPage = (path === '/account-delete' ? 'account-delete' : path.slice(1)) as 'privacy' | 'terms' | 'cookies' | 'licenses' | 'support' | 'account-delete'
+  const legalPaths = new Set(['/privacy', '/terms', '/cookies', '/licenses', '/support', '/account-delete', '/gdpr', '/security', '/contacts', '/about'])
+  if (legalPaths.has(path)) {
+    const legalPage = (path === '/account-delete' ? 'account-delete' : path.slice(1)) as 'privacy' | 'terms' | 'cookies' | 'licenses' | 'support' | 'account-delete' | 'gdpr' | 'security' | 'contacts' | 'about'
     return <><LegalPage page={legalPage} /><CookieNotice /></>
   }
   if (path === '/') return <><LandingPage signedIn={Boolean(session)} /><CookieNotice /></>
