@@ -1,0 +1,22 @@
+VELIOR v2.18.0 — LAUNCH EDITION
+
+Funzioni visibili al lancio:
+- Panoramica
+- Conti
+- Movimenti
+- Ricorrenti
+- Calendario
+- Esporta
+- Categorie
+- Impostazioni, privacy, supporto e profilo
+- Modalità demo coerente con la versione di lancio
+
+Funzioni mantenute nel codice ma disattivate tramite feature flag:
+- Importazione estratti conto
+- Budget
+- Investimenti
+- Obiettivi
+- Statistiche
+- Personalizzazione Home
+
+Non serve eseguire SQL o modificare Supabase.

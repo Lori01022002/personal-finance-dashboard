@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase'
 import type { Account, AccountType, Category, Transaction, TransactionKind } from '../types/finance'
 import { Card } from '../components/Card'
 import { AppShell, type FinanceNotification, type GlobalSearchResult } from '../components/layout/AppShell'
+import { FEATURES, isLaunchSectionEnabled } from '../config/features'
 import { FinanceLane } from '../components/FinanceLane'
 import { QuickStat } from '../components/QuickStat'
 import { TransactionItem } from '../components/TransactionItem'
@@ -147,6 +148,10 @@ export function DashboardPage({ user }: { user: User }) {
       return stored.startPage || 'Panoramica'
     } catch { return 'Panoramica' }
   })
+  useEffect(() => {
+    if (!isLaunchSectionEnabled(active)) setActive('Panoramica')
+  }, [active])
+
   const [profile, setProfile] = useState<UserProfile>({ first_name: String(user.user_metadata?.first_name || ''), last_name: String(user.user_metadata?.last_name || ''), birth_year: user.user_metadata?.birth_year ? String(user.user_metadata.birth_year) : '', phone: String(user.user_metadata?.phone || '') })
   const [profileSaving, setProfileSaving] = useState(false)
   const avatarStorageKey = `finance-os-avatar-${user.id}`
@@ -793,6 +798,7 @@ export function DashboardPage({ user }: { user: User }) {
       { id: 'Profilo', title: 'Profilo e sicurezza', subtitle: 'Gestisci dati personali e password', keywords: 'utente nome cognome password sicurezza account' },
     ]
     const navigationResults: GlobalSearchResult[] = navigationItems
+      .filter(item => isLaunchSectionEnabled(item.id))
       .filter(item => includes(item.title, item.subtitle, item.keywords))
       .slice(0, 5)
       .map(item => ({ id: item.id, type: 'navigation', title: item.title, subtitle: item.subtitle }))
@@ -845,12 +851,12 @@ export function DashboardPage({ user }: { user: User }) {
       .slice(0, 3)
       .map(asset => ({ id: asset.id, type: 'investment', title: asset.name, subtitle: `${asset.symbol || 'Senza ticker'} · ${asset.type.toUpperCase()}`, meta: euro.format(asset.quantity * asset.currentPrice) }))
 
-    return [...navigationResults, ...movementResults, ...accountResults, ...categoryResults, ...goalResults, ...investmentResults].slice(0, 18)
+    return [...navigationResults, ...movementResults, ...accountResults, ...categoryResults, ...(FEATURES.goals ? goalResults : []), ...(FEATURES.investments ? investmentResults : [])].slice(0, 18)
   }, [search, transactions, accounts, categories, goals, investments, categoryMap, accountMap, accountBalances])
 
   function openGlobalSearchResult(result: GlobalSearchResult) {
     setError('')
-    if (result.type === 'navigation') { setSearch(''); setActive(result.id); return }
+    if (result.type === 'navigation') { setSearch(''); setActive(isLaunchSectionEnabled(result.id) ? result.id : 'Panoramica'); return }
     if (result.type === 'transaction') {
       const transaction = transactions.find(item => item.id === result.id)
       setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all')
@@ -863,8 +869,8 @@ export function DashboardPage({ user }: { user: User }) {
     if (result.type === 'category') {
       setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter(result.id); setActive('Movimenti'); return
     }
-    if (result.type === 'goal') { setActive('Obiettivi'); return }
-    setActive('Investimenti')
+    if (result.type === 'goal') { setActive(FEATURES.goals ? 'Obiettivi' : 'Panoramica'); return }
+    setActive(FEATURES.investments ? 'Investimenti' : 'Panoramica')
   }
 
   const filteredTransactions = useMemo(() => {
@@ -911,19 +917,19 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.16.1</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.18.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setWidgetSettingsOpen(true)} className="flex items-center gap-2 rounded-2xl border border-blue-300/15 bg-blue-400/10 px-3.5 py-2.5 text-xs font-medium text-blue-200 transition hover:bg-blue-400/15"><Settings2 size={15} />Personalizza Home</button>
+            {FEATURES.dashboardCustomization && <button onClick={() => setWidgetSettingsOpen(true)} className="flex items-center gap-2 rounded-2xl border border-blue-300/15 bg-blue-400/10 px-3.5 py-2.5 text-xs font-medium text-blue-200 transition hover:bg-blue-400/15"><Settings2 size={15} />Personalizza Home</button>}
             <div className="flex items-center gap-2 rounded-2xl border border-white/[0.065] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400"><CalendarDays size={15} />{new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {widgetOrder.map(widgetId => {
-            if (hiddenWidgets.includes(widgetId)) return null
+            if (hiddenWidgets.includes(widgetId) || (!FEATURES.goals && widgetId === 'goals')) return null
 
             if (widgetId === 'feed') return <WidgetFrame key={widgetId} widgetId={widgetId} size={widgetSizes[widgetId]} onRemove={() => removeWidget(widgetId)} draggedWidget={draggedWidget} setDraggedWidget={setDraggedWidget} onReorder={reorderWidget}><Card className="finance-feed rounded-[30px] p-5 sm:p-7">
               <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -1046,7 +1052,7 @@ export function DashboardPage({ user }: { user: User }) {
           })}
         </div>
 
-        {hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
+        {FEATURES.dashboardCustomization && hiddenWidgets.length > 0 && <button onClick={() => setWidgetSettingsOpen(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-white/[0.09] px-4 py-4 text-xs text-slate-500 transition hover:border-blue-300/20 hover:text-blue-200"><EyeOff size={15} />{hiddenWidgets.length} {hiddenWidgets.length === 1 ? 'widget nascosto' : 'widget nascosti'} · Personalizza la Home</button>}
       </> : active === 'Conti' ? <AccountsView accounts={accountBalances} transactions={transactions} baseCurrency={preferences.baseCurrency} exchangeRates={preferences.exchangeRates} saving={saving} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} onAdd={() => void addAccount()} onUpdate={(id, values) => void updateAccount(id, values)} onDelete={id => void deleteAccount(id)} onOpenMovements={id => { setAccountFilter(id); setPeriod('all'); setKindFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} /> : active === 'Ricorrenti' ? <RecurringCenterView transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} userId={user.id} onCreatePlanned={() => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', recurrence: 'monthly' }); setEditing(null); setActive('Movimenti') }} onOpenMovements={(merchant) => { setSearch(merchant); setPeriod('all'); setKindFilter('expense'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteRecurring={async (id: string) => { if (!window.confirm('Disattivare questa ricorrenza? I movimenti già creati resteranno invariati.')) return; await supabase.from('recurring_transactions').update({ is_active: false }).eq('id', id); notify('Ricorrenza disattivata'); await load() }} /> : active === 'Calendario' ? <CalendarView month={calendarMonth} setMonth={setCalendarMonth} selectedDate={selectedCalendarDate} setSelectedDate={setSelectedCalendarDate} transactions={transactions} recurringTransactions={recurringTransactions} accountMap={accountMap} categoryMap={categoryMap} onShowAll={() => { setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onAddMovement={(date) => { setDraft({ ...emptyDraft(), account_id: accounts[0]?.id || '', transaction_date: date }); setEditing(null); setPeriod('all'); setKindFilter('all'); setAccountFilter('all'); setCategoryFilter('all'); setActive('Movimenti') }} onDeleteItem={(item) => void deleteCalendarItem(item)} /> : active === 'Importa' ? <ImportView accounts={accounts} categories={categories} transactions={transactions} userId={user.id} rules={categorizationRules} saving={saving} onImport={importTransactions} /> : active === 'Esporta' ? <ExportView transactions={transactions} accounts={accounts} categories={categories} /> : active === 'Categorie' ? <CategoriesView categories={categories} transactions={transactions} recurringTransactions={recurringTransactions} saving={saving} onCreate={openNewCategory} onEdit={openEditCategory} onDelete={(category) => void deleteCategory(category)} /> : active === 'Budget' ? <BudgetView categories={categories} transactions={monthTransactions} budgets={budgets} setBudgets={setBudgets} notify={notify} /> : active === 'Investimenti' ? <InvestmentsView assets={investments} setAssets={setInvestments} notify={notify} /> : active === 'Obiettivi' ? <GoalsView goals={goals} averageMonthlySavings={averageMonthlySavings} onCreate={() => { setGoalDraft(emptyGoalDraft()); setGoalEditorOpen(true) }} onEdit={editGoal} onDelete={deleteGoal} /> : active === 'Statistiche' ? <StatisticsView transactions={transactions} categories={categories} categoryMap={categoryMap} /> : active === 'Profilo' ? <ProfileView userEmail={user.email || ''} userId={user.id} createdAt={user.created_at} lastSignInAt={user.last_sign_in_at} profile={profile} setProfile={setProfile} saving={profileSaving} onSave={() => void saveProfile()} onChangePassword={(currentPassword, newPassword) => changePassword(currentPassword, newPassword)} onDeleteAccount={() => deleteUserAccount()} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} /> : active === 'Privacy e dati' ? <PrivacyDataView user={user} onOpenExport={() => setActive('Esporta')} /> : active === 'Supporto' ? <SupportView userEmail={user.email || ''} /> : active === 'Informazioni' ? <AboutView /> : active === 'Impostazioni' ? <SettingsView preferences={preferences} setPreferences={setPreferences} onOpenProfile={() => setActive('Profilo')} exchangeRatesUpdating={exchangeRatesUpdating} exchangeRatesError={exchangeRatesError} onUpdateExchangeRates={() => void updateExchangeRates()} /> : <MovementsView search={search} setSearch={setSearch} transactions={filteredTransactions} accounts={accounts} categories={categories} accountMap={accountMap} categoryMap={categoryMap} period={period} setPeriod={setPeriod} kindFilter={kindFilter} setKindFilter={setKindFilter} accountFilter={accountFilter} setAccountFilter={setAccountFilter} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} accountName={accountName} setAccountName={setAccountName} accountType={accountType} setAccountType={setAccountType} accountCurrency={accountCurrency} setAccountCurrency={setAccountCurrency} openingBalance={openingBalance} setOpeningBalance={setOpeningBalance} addAccount={addAccount} draft={draft} setDraft={setDraft} saveTransaction={saveTransaction} saving={saving} setEditing={setEditing} deleteTransaction={deleteTransaction} onOpenRules={() => setRulesEditorOpen(true)} />}
 
       {categoryEditorOpen && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><Card className="w-full max-w-xl rounded-[28px]"><div className="flex items-center justify-between"><div><p className="section-kicker">{categoryDraft.id ? 'Modifica' : 'Nuova categoria'}</p><h2 className="mt-1 text-xl font-semibold text-white">Categoria personalizzata</h2></div><button className="icon-button" onClick={() => setCategoryEditorOpen(false)}><X size={20} /></button></div><CategoryFields value={categoryDraft} onChange={setCategoryDraft} lockKind={Boolean(categoryDraft.id && transactions.some(transaction => transaction.category_id === categoryDraft.id))} /><div className="mt-5 flex justify-end gap-2"><button className="secondary-button !w-auto px-4" onClick={() => setCategoryEditorOpen(false)}>Annulla</button><button disabled={saving} className="primary-button !w-auto px-5" onClick={() => void saveCategory()}>{saving ? 'Salvataggio…' : categoryDraft.id ? 'Salva modifiche' : 'Crea categoria'}</button></div></Card></div>}

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, CreditCard,
-  Gauge, LogIn, Menu, PiggyBank, Repeat2, Target, TrendingUp, WalletCards, X,
+  Gauge, LogIn, Menu, Repeat2, TrendingUp, WalletCards, X,
 } from 'lucide-react'
 
-const sections = ['Panoramica', 'Conti', 'Movimenti', 'Ricorrenti', 'Calendario', 'Categorie', 'Budget', 'Investimenti', 'Obiettivi'] as const
+const sections = ['Panoramica', 'Conti', 'Movimenti', 'Ricorrenti', 'Calendario', 'Categorie'] as const
 type Section = typeof sections[number]
 
 const transactions = [
@@ -40,7 +40,7 @@ export function DemoPage({ onExit, onCreateAccount }: { onExit: () => void; onCr
       </div>
       <nav className="space-y-1 px-3">
         {sections.map(section => {
-          const Icon = section === 'Panoramica' ? Gauge : section === 'Conti' ? WalletCards : section === 'Movimenti' ? CreditCard : section === 'Ricorrenti' ? Repeat2 : section === 'Calendario' ? CalendarDays : section === 'Budget' ? PiggyBank : section === 'Investimenti' ? TrendingUp : section === 'Obiettivi' ? Target : ChevronRight
+          const Icon = section === 'Panoramica' ? Gauge : section === 'Conti' ? WalletCards : section === 'Movimenti' ? CreditCard : section === 'Ricorrenti' ? Repeat2 : section === 'Calendario' ? CalendarDays : ChevronRight
           return <button key={section} type="button" onClick={() => navigate(section)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${active === section ? 'bg-blue-400/15 text-blue-200' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}><Icon size={18} /><span>{section}</span></button>
         })}
       </nav>
@@ -70,9 +70,8 @@ export function DemoPage({ onExit, onCreateAccount }: { onExit: () => void; onCr
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[['Patrimonio', totals.balance], ['Entrate mese', totals.income], ['Uscite mese', totals.expenses], ['Risparmio', totals.savings]].map(([label, value]) => <div key={String(label)} className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-3 text-2xl font-semibold">{money(Number(value))}</p></div>)}
           </div>
-          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-5">
             <section className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-slate-500">Andamento mensile</p><h2 className="mt-1 text-xl font-semibold">Stai risparmiando il 49,5%</h2></div><TrendingUp className="text-emerald-300" /></div><div className="mt-7 h-3 overflow-hidden rounded-full bg-white/10"><div className="h-full w-[49.5%] rounded-full bg-blue-400" /></div><p className="mt-3 text-sm text-slate-400">Hai messo da parte {money(totals.savings)} questo mese.</p></section>
-            <section className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6"><p className="text-sm text-slate-500">Obiettivo principale</p><div className="mt-4 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-400/15 text-2xl">✈️</div><div><p className="font-semibold">Viaggio in Giappone</p><p className="text-sm text-slate-500">2.400 € di 5.000 €</p></div></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full w-[48%] bg-blue-400" /></div></section>
           </div>
           <section className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-slate-500">Ultimi movimenti</p><h2 className="mt-1 text-xl font-semibold">Attività recente</h2></div><button type="button" onClick={() => navigate('Movimenti')} className="text-sm text-blue-300">Vedi tutti</button></div><div className="mt-4 divide-y divide-white/[0.07]">{transactions.map(tx => <div key={tx.id} className="flex items-center gap-3 py-4"><div className={`grid h-10 w-10 place-items-center rounded-xl ${tx.kind === 'income' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`}>{tx.kind === 'income' ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</div><div className="min-w-0 flex-1"><p className="font-medium">{tx.title}</p><p className="text-xs text-slate-500">{tx.category} · {tx.date}</p></div><p className={`font-semibold ${tx.kind === 'income' ? 'text-emerald-300' : 'text-rose-300'}`}>{tx.kind === 'income' ? '+' : '-'}{money(tx.amount)}</p></div>)}</div></section>
         </div>}
@@ -82,10 +81,7 @@ export function DemoPage({ onExit, onCreateAccount }: { onExit: () => void; onCr
         {active === 'Ricorrenti' && <DemoList title="Pagamenti ricorrenti" subtitle="Controlla le prossime scadenze" action="Nuova ricorrenza" onAction={lockedAction} items={[['Affitto', 'Ogni mese · giorno 1', '-850,00 €'], ['Netflix', 'Ogni mese · giorno 12', '-17,99 €'], ['Stipendio', 'Ogni mese · giorno 27', '+2.450,00 €']]} />}
         {active === 'Calendario' && <DemoCalendar onAction={lockedAction} />}
         {active === 'Categorie' && <DemoList title="Categorie" subtitle="Organizza entrate e uscite" action="Nuova categoria" onAction={lockedAction} items={[['🏠 Casa', '3 movimenti', '850,00 €'], ['🛒 Alimentari', '8 movimenti', '286,40 €'], ['🏋️ Sport', '2 movimenti', '100,00 €']]} />}
-        {active === 'Budget' && <DemoList title="Budget mensili" subtitle="Mantieni le spese sotto controllo" action="Nuovo budget" onAction={lockedAction} items={[['Alimentari', '286 € di 400 €', '72%'], ['Tempo libero', '120 € di 250 €', '48%'], ['Trasporti', '95 € di 180 €', '53%']]} />}
-        {active === 'Investimenti' && <DemoList title="Portafoglio demo" subtitle="Valore complessivo 12.840 €" action="Aggiungi investimento" onAction={lockedAction} items={[['ETF World', '42 quote', '+8,4%'], ['Titoli di Stato', '5.000 € nominali', '+2,1%'], ['Bitcoin', '0,025 BTC', '-1,7%']]} />}
-        {active === 'Obiettivi' && <DemoList title="I tuoi obiettivi" subtitle="Trasforma i progetti in traguardi" action="Nuovo obiettivo" onAction={lockedAction} items={[['✈️ Viaggio in Giappone', '2.400 € di 5.000 €', '48%'], ['🚗 Nuova auto', '3.200 € di 18.000 €', '18%'], ['🛟 Fondo emergenza', '6.000 € di 9.000 €', '67%']]} />}
-      </main>
+</main>
     </div>
   </div>
 }
