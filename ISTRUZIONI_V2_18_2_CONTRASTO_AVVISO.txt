@@ -1,0 +1,5 @@
+VELIOR v2.18.2 — CONTRASTO AVVISO LIMITE CONTI
+
+- Aumentato il contrasto del testo nell’avviso rosso.
+- Reso più leggibile anche il pulsante di chiusura.
+- Nessuna modifica SQL necessaria.
