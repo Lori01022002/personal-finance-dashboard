@@ -911,7 +911,7 @@ export function DashboardPage({ user }: { user: User }) {
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.16.1</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.17.0</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>

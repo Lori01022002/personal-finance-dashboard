@@ -7,11 +7,12 @@ type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
 type AuthPageProps = {
   initialMode?: AuthMode
   onPasswordUpdated?: () => void
+  onTryDemo?: () => void
 }
 
 const inputClass = 'w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-slate-100 placeholder:text-slate-500'
 
-export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageProps) {
+export function AuthPage({ initialMode = 'login', onPasswordUpdated, onTryDemo }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -166,6 +167,11 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated }: AuthPageP
             <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
               {loading ? 'Attendi…' : 'Accedi'}
             </button>
+            {onTryDemo && <>
+              <div className="flex items-center gap-3 py-1"><span className="h-px flex-1 bg-white/10" /><span className="text-xs uppercase tracking-wider text-slate-600">oppure</span><span className="h-px flex-1 bg-white/10" /></div>
+              <button type="button" onClick={onTryDemo} className="w-full rounded-xl border border-blue-300/25 bg-blue-400/10 px-4 py-3 font-semibold text-blue-200 transition hover:bg-blue-400/15">Prova Velior senza account</button>
+              <p className="text-center text-xs leading-5 text-slate-500">Esplora l’app con dati dimostrativi. Non verrà salvato nulla.</p>
+            </>}
             {message && <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">{message}</p>}
           </form>
         )}

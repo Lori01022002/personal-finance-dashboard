@@ -7,11 +7,14 @@ import { LegalPage } from './pages/LegalPage'
 import { LandingPage } from './pages/LandingPage'
 import { CookieNotice } from './components/CookieNotice'
 import { AdminPage } from './pages/AdminPage'
+import { DemoPage } from './pages/DemoPage'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [passwordRecovery, setPasswordRecovery] = useState(false)
+  const [demoMode, setDemoMode] = useState(false)
+  const [demoWantsSignup, setDemoWantsSignup] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })
@@ -29,9 +32,12 @@ export default function App() {
   }
   if (path === '/') return <><LandingPage signedIn={Boolean(session)} /><CookieNotice /></>
 
+
+  if (demoMode) return <><DemoPage onExit={() => setDemoMode(false)} onCreateAccount={() => { setDemoMode(false); setDemoWantsSignup(true) }} /><CookieNotice /></>
+
   if (loading) return <div className="grid min-h-screen place-items-center bg-[#070b16] text-slate-100">Caricamento…</div>
-  if (path === '/admin') return <>{session ? <AdminPage user={session.user} /> : <AuthPage />}<CookieNotice /></>
+  if (path === '/admin') return <>{session ? <AdminPage user={session.user} /> : <AuthPage initialMode={demoWantsSignup ? 'signup' : 'login'} onTryDemo={() => { setDemoWantsSignup(false); setDemoMode(true) }} />}<CookieNotice /></>
 
   if (passwordRecovery) return <><AuthPage initialMode="reset" onPasswordUpdated={() => setPasswordRecovery(false)} /><CookieNotice /></>
-  return <>{session ? <DashboardPage user={session.user} /> : <AuthPage />}<CookieNotice /></>
+  return <>{session ? <DashboardPage user={session.user} /> : <AuthPage initialMode={demoWantsSignup ? 'signup' : 'login'} onTryDemo={() => { setDemoWantsSignup(false); setDemoMode(true) }} />}<CookieNotice /></>
 }

@@ -1,0 +1,12 @@
+VELIOR v2.17.0 — MODALITÀ PROVA VELIOR
+
+Novità:
+- Pulsante “Prova Velior senza account” nella schermata di accesso.
+- Modalità demo con dati finanziari esclusivamente fittizi.
+- Navigazione delle principali sezioni senza autenticazione.
+- Le azioni che richiedono salvataggio invitano a creare un account.
+- Nessun dato demo viene inviato a Supabase o conservato online.
+- Uscita immediata dalla demo e passaggio diretto alla registrazione.
+
+SUPABASE / SQL:
+Non è necessario eseguire alcuno script SQL.
