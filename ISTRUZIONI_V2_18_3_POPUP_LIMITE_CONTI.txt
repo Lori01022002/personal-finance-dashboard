@@ -1,0 +1,8 @@
+VELIOR v2.18.3 — POPUP LIMITE CONTI
+
+- Il limite resta impostato a 3 conti.
+- Quando si prova a creare un quarto conto compare un popup centrale.
+- Testo: "Non è possibile creare altri conti. Hai raggiunto il numero massimo consentito."
+- Nessun riferimento a Premium, pagamenti o abbonamenti.
+- Il popup si chiude con il pulsante OK o cliccando fuori.
+- Non è richiesto alcun intervento SQL.

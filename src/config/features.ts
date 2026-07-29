@@ -24,7 +24,7 @@ export const PLAN_LIMITS = {
   maxAccounts: 3,
 } as const
 
-export const ACCOUNT_LIMIT_MESSAGE = 'Hai raggiunto il numero massimo di conti che è possibile creare.'
+export const ACCOUNT_LIMIT_MESSAGE = 'Non è possibile creare altri conti. Hai raggiunto il numero massimo consentito.'
 
 export function hasReachedAccountLimit(accountCount: number) {
   return Number.isFinite(PLAN_LIMITS.maxAccounts) && accountCount >= PLAN_LIMITS.maxAccounts
