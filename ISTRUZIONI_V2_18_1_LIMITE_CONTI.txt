@@ -1,0 +1,8 @@
+VELIOR v2.18.1 — LIMITE CONTI
+
+- Numero massimo di conti creabili: 3.
+- Il limite è configurato centralmente in src/config/features.ts tramite PLAN_LIMITS.maxAccounts.
+- Al raggiungimento del limite compare il messaggio neutro: "Hai raggiunto il numero massimo di conti che è possibile creare."
+- Non sono presenti riferimenti a Premium, acquisti o piani a pagamento.
+- Nessuna modifica SQL richiesta.
+- In futuro il limite potrà essere modificato o reso illimitato intervenendo sulla configurazione e sulla logica del piano, senza riscrivere la pagina Conti.

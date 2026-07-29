@@ -18,3 +18,14 @@ export const HIDDEN_LAUNCH_SECTIONS = new Set([
 export function isLaunchSectionEnabled(section: string) {
   return !HIDDEN_LAUNCH_SECTIONS.has(section)
 }
+
+
+export const PLAN_LIMITS = {
+  maxAccounts: 3,
+} as const
+
+export const ACCOUNT_LIMIT_MESSAGE = 'Hai raggiunto il numero massimo di conti che è possibile creare.'
+
+export function hasReachedAccountLimit(accountCount: number) {
+  return Number.isFinite(PLAN_LIMITS.maxAccounts) && accountCount >= PLAN_LIMITS.maxAccounts
+}
