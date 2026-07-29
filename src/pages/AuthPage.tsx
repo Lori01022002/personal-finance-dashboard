@@ -167,11 +167,6 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated, onTryDemo }
             <button type="submit" disabled={loading} className="auth-submit w-full rounded-xl bg-blue-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
               {loading ? 'Attendi…' : 'Accedi'}
             </button>
-            {onTryDemo && <>
-              <div className="flex items-center gap-3 py-1"><span className="h-px flex-1 bg-white/10" /><span className="text-xs uppercase tracking-wider text-slate-600">oppure</span><span className="h-px flex-1 bg-white/10" /></div>
-              <button type="button" onClick={onTryDemo} className="w-full rounded-xl border border-blue-300/25 bg-blue-400/10 px-4 py-3 font-semibold text-blue-200 transition hover:bg-blue-400/15">Prova Velior senza account</button>
-              <p className="text-center text-xs leading-5 text-slate-500">Esplora l’app con dati dimostrativi. Non verrà salvato nulla.</p>
-            </>}
             {message && <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">{message}</p>}
           </form>
         )}
@@ -227,6 +222,15 @@ export function AuthPage({ initialMode = 'login', onPasswordUpdated, onTryDemo }
           <button type="button" className="mt-4 block text-sm text-blue-300 hover:text-blue-200" onClick={() => switchMode('forgot')}>
             Password dimenticata?
           </button>
+        )}
+
+        {mode === 'login' && onTryDemo && (
+          <div className="mt-5 border-t border-white/10 pt-5">
+            <button type="button" onClick={onTryDemo} className="w-full rounded-xl border border-blue-300/30 bg-blue-400/10 px-4 py-3 font-semibold text-blue-200 transition hover:bg-blue-400/15">
+              Prova Velior senza account
+            </button>
+            <p className="mt-2 text-center text-xs text-slate-500">Esplora l'app con dati dimostrativi. Non verrà salvato nulla.</p>
+          </div>
         )}
 
         {mode !== 'reset' && (

@@ -1,0 +1,8 @@
+VELIOR v2.17.1 — MODALITÀ DEMO
+
+- Aggiunto pulsante “Prova Velior senza account” nella pagina di accesso.
+- Demo locale con dati fittizi e navigazione tra le principali sezioni.
+- Nessuna chiamata a Supabase e nessun salvataggio di dati reali.
+- Le azioni di modifica invitano a creare un account.
+- Nessuna nuova dipendenza npm.
+- Nessuna modifica SQL richiesta.
