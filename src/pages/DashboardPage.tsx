@@ -917,18 +917,18 @@ export function DashboardPage({ user }: { user: User }) {
       {message && <div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-blue-300/20 bg-[#111b30] px-4 py-3 text-sm text-blue-100 shadow-2xl">{message}</div>}
 
       {accountLimitOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAccountLimitOpen(false) }}>
-        <div role="dialog" aria-modal="true" aria-labelledby="account-limit-title" aria-describedby="account-limit-description" className="w-full max-w-md rounded-[28px] border border-white/10 bg-[#111b30] p-6 shadow-2xl sm:p-7">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-400/10 text-blue-300"><Landmark size={23} /></div>
-          <h2 id="account-limit-title" className="mt-5 text-xl font-semibold tracking-[-0.025em] text-white">Non è possibile creare altri conti.</h2>
-          <p id="account-limit-description" className="mt-2 text-sm leading-6 text-slate-400">Hai raggiunto il numero massimo consentito.</p>
-          <button type="button" autoFocus onClick={() => setAccountLimitOpen(false)} className="mt-6 w-full rounded-2xl bg-blue-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-300/60">OK</button>
+        <div role="dialog" aria-modal="true" aria-labelledby="account-limit-title" aria-describedby="account-limit-description" className="account-limit-dialog w-full max-w-md rounded-[28px] border p-6 shadow-2xl sm:p-7">
+          <div className="account-limit-icon flex h-12 w-12 items-center justify-center rounded-2xl"><Landmark size={23} /></div>
+          <h2 id="account-limit-title" className="account-limit-title mt-5 text-xl font-semibold tracking-[-0.025em]">Non è possibile creare altri conti.</h2>
+          <p id="account-limit-description" className="account-limit-description mt-2 text-sm leading-6">Hai raggiunto il numero massimo consentito.</p>
+          <button type="button" autoFocus onClick={() => setAccountLimitOpen(false)} className="account-limit-button mt-6 w-full rounded-2xl px-4 py-3 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-blue-300/60">OK</button>
         </div>
       </div>}
 
       {active === 'Panoramica' ? <>
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.18.3</p>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300"><Sparkles size={14} />Velior v2.18.4</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em] text-white md:text-4xl">{greeting}{profile.first_name ? `, ${profile.first_name}` : ''}</h1>
             <p className="mt-2 text-sm text-slate-500">La tua situazione finanziaria, organizzata come vuoi tu.</p>
           </div>

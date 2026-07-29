@@ -1,0 +1,4 @@
+Velior v2.18.4
+
+Corretto il contrasto del popup limite conti nei temi chiaro e scuro.
+Non è necessario eseguire SQL.

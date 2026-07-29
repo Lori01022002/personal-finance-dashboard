@@ -223,3 +223,33 @@ html[data-theme="light"] .category-tab-income.is-active {
   .field, .filter-field { min-width: 0; max-width: 100%; }
   section { max-width: 100%; }
 }
+
+/* Popup limite conti: colori espliciti e leggibili in entrambi i temi */
+.account-limit-dialog {
+  background: #111b30;
+  border-color: rgba(255,255,255,.12);
+}
+.account-limit-icon {
+  background: rgba(96,165,250,.12);
+  color: #93c5fd;
+}
+.account-limit-title { color: #f8fafc; }
+.account-limit-description { color: #cbd5e1; }
+.account-limit-button { background: #3b82f6; color: #ffffff; }
+.account-limit-button:hover { background: #60a5fa; }
+
+html[data-theme="light"] .account-limit-dialog {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+html[data-theme="light"] .account-limit-icon {
+  background: #dbeafe !important;
+  color: #2563eb !important;
+}
+html[data-theme="light"] .account-limit-title { color: #172033 !important; }
+html[data-theme="light"] .account-limit-description { color: #53627b !important; }
+html[data-theme="light"] .account-limit-button {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .account-limit-button:hover { background: #2563eb !important; }
