@@ -1,0 +1,8 @@
+Velior v2.18.5
+
+Modifica inclusa:
+- Il numero massimo di conti creabili è stato aumentato da 3 a 4.
+- Il limite resta centralizzato in src/config/features.ts, così potrà essere modificato facilmente in futuro.
+- Il messaggio resta neutro e non contiene riferimenti a versioni Premium o pagamenti.
+
+Non è necessario eseguire SQL.

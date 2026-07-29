@@ -21,7 +21,7 @@ export function isLaunchSectionEnabled(section: string) {
 
 
 export const PLAN_LIMITS = {
-  maxAccounts: 3,
+  maxAccounts: 4,
 } as const
 
 export const ACCOUNT_LIMIT_MESSAGE = 'Non è possibile creare altri conti. Hai raggiunto il numero massimo consentito.'
